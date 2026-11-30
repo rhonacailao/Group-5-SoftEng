@@ -1,0 +1,24 @@
+import { Router } from 'express';
+import * as employees from '../controllers/employee.controller.js';
+import { requireAuth } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/permission.js';
+
+const router = Router();
+
+// Everything here needs a login. What each route needs on top is a Human Resources right.
+router.use(requireAuth);
+
+// S3-DEV-03: who may OPEN the employee list?
+// Same rule as jobs and departments: at least ONE of the 13 Human Resources rights, or superadmin.
+// (Job History needs to pick an employee, so a job history right is enough to read the list.)
+// The list never carries a salary, so it is safe for every one of these rights.
+const HR_ACCESS = [
+  'JOB_ADD', 'JOB_EDIT', 'JOB_DELETE',
+  'DEPARTMENT_ADD', 'DEPARTMENT_EDIT', 'DEPARTMENT_DELETE',
+  'EMPLOYEE_ADD', 'EMPLOYEE_EDIT', 'EMPLOYEE_DELETE',
+  'JOB_HISTORY_VIEW', 'JOB_HISTORY_ADD', 'JOB_HISTORY_EDIT', 'JOB_HISTORY_DELETE',
+];
+
+router.get('/', requirePermission(...HR_ACCESS), employees.list);
+
+export default router;

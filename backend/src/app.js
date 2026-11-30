@@ -11,6 +11,7 @@ import customerRoutes from './routes/customer.routes.js';
 import productRoutes from './routes/product.routes.js';
 import departmentRoutes from './routes/department.routes.js';
 import jobRoutes from './routes/job.routes.js';
+import employeeRoutes from './routes/employee.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -38,6 +39,7 @@ app.use('/api/customers', customerRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/jobs', jobRoutes);
+app.use('/api/employees', employeeRoutes);
 
 app.use(notFound);     // must stay after all routes
 app.use(errorHandler); // must be the very last one
