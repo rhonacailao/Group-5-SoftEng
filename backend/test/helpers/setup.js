@@ -123,7 +123,7 @@ export function client(base) {
     post: (u, b = {}) => call('POST', u, b),
     patch: (u, b = {}) => call('PATCH', u, b),
     put: (u, b = {}) => call('PUT', u, b),
-    delete: (u) => call('DELETE', u),
+    delete: (u, b) => call('DELETE', u, b), // body is optional (the employee delete may carry a separation date)
     login: (email, password = 'Passw0rd!x') => call('POST', '/api/auth/login', { email, password }),
     get cookie() { return cookie; },
   };

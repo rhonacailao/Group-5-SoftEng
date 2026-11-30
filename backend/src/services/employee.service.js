@@ -1,6 +1,7 @@
 import { withTransaction } from '../config/db.js';
 import { businessTimeZone } from '../config/business.js';
 import * as employees from '../repositories/employee.repository.js';
+import * as audit from '../repositories/audit.repository.js';
 import { addStamps } from './stamp.service.js';
 import { HttpError } from '../utils/httpError.js';
 import { escapeLike, toInt } from '../utils/validators.js';
@@ -214,5 +215,85 @@ export async function update(actor, rawEmpNo, body) {
       }
     }
     return employees.update(db, empNo, changes);
+  });
+}
+
+// ---------- S3-DEV-05: soft delete (separation) and restore ----------
+// The employee table has no deleted_at column, and a person who leaves the company is not erased:
+// job history, sales and the user account still point at them. So "delete" here means SEPARATE:
+// the separation date is filled in and the person moves to the Inactive tab. "Restore" empties the
+// separation date again (the person is back on the Active tab). Nothing is ever removed.
+// (Karla's employee_delete_guard trigger still protects a real DELETE FROM employee.)
+
+// DELETE /api/employees/:empNo   body (optional): { sepDate: 'YYYY-MM-DD' }, today when left out
+export async function remove(actor, rawEmpNo, body) {
+  const empNo = parseEmpNo(rawEmpNo);
+  const input = body && typeof body === 'object' ? body : {};
+  const today = todayText();
+
+  // The separation date: left out = today. It has to be a real day that is not in the future, because
+  // a delete takes effect now. (A future separation can still be planned with the normal edit.)
+  let sepDate = today;
+  if (input.sepDate !== undefined && input.sepDate !== null && input.sepDate !== '') {
+    const checked = checkDate(input.sepDate, 'Separation date', { required: true });
+    if (checked.error) throw new HttpError(400, 'Please check the form.', { errors: { sepDate: checked.error } });
+    if (checked.value > today) {
+      const message = 'Separation date cannot be in the future. To plan a later separation, edit the employee instead.';
+      throw new HttpError(400, 'Please check the form.', { errors: { sepDate: message } });
+    }
+    sepDate = checked.value;
+  }
+
+  return withTransaction(actor.email, async (db) => {
+    const current = await employees.findByEmpNo(empNo, db, { lock: true });
+    if (!current) throw new HttpError(404, 'Employee not found');
+    if (current.status === 'Inactive') {
+      throw new HttpError(409, `This employee already separated on ${current.sepDate}.`, { code: 'ALREADY_SEPARATED' });
+    }
+    if (current.hireDate && sepDate < current.hireDate) {
+      const message = `Separation date cannot be before the hire date (${current.hireDate}).`;
+      throw new HttpError(400, 'Please check the form.', { errors: { sepDate: message } });
+    }
+    // Job history must stay inside the time the person worked here (same rule as the edit form)
+    const range = await employees.jobHistoryRange(db, empNo);
+    if (range.last && sepDate < range.last) {
+      const message = `Separation date cannot be before ${range.last}, the last job history record.`;
+      throw new HttpError(409, message, { errors: { sepDate: message }, code: 'JOB_HISTORY_OUTSIDE_EMPLOYMENT' });
+    }
+
+    const separated = await employees.update(db, empNo, { sepDate });
+    await audit.write(
+      {
+        tableName: 'employee', action: 'DELETE', recordKey: empNo,
+        oldValues: { status: 'Active', sepDate: current.sepDate }, newValues: { status: 'Inactive', sepDate },
+        actor,
+      },
+      db,
+    );
+    return separated;
+  });
+}
+
+// PATCH /api/employees/:empNo/restore : puts a separated employee back on the Active tab
+export async function restore(actor, rawEmpNo) {
+  const empNo = parseEmpNo(rawEmpNo);
+
+  return withTransaction(actor.email, async (db) => {
+    const current = await employees.findByEmpNo(empNo, db, { lock: true });
+    if (!current) throw new HttpError(404, 'Employee not found');
+    if (current.status !== 'Inactive') {
+      throw new HttpError(409, 'This employee has not separated.', { code: 'NOT_SEPARATED' });
+    }
+
+    const restored = await employees.update(db, empNo, { sepDate: null });
+    await audit.write(
+      {
+        tableName: 'employee', action: 'RESTORE', recordKey: empNo,
+        oldValues: { status: 'Inactive', sepDate: current.sepDate }, newValues: { status: 'Active', sepDate: null },
+        actor,
+      },
+      db,
+    );
+    return restored;
   });
 }

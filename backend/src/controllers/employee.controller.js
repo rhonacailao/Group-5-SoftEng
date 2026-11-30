@@ -21,3 +21,13 @@ export async function update(req, res) {
   const employee = await employeeService.update(req.user, req.params.empNo, req.body);
   res.json({ ok: true, employee });
 }
+
+export async function remove(req, res) {
+  const employee = await employeeService.remove(req.user, req.params.empNo, req.body);
+  res.json({ ok: true, employee });
+}
+
+export async function restore(req, res) {
+  const employee = await employeeService.restore(req.user, req.params.empNo);
+  res.json({ ok: true, employee });
+}
