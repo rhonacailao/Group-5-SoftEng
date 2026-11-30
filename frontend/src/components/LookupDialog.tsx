@@ -15,6 +15,8 @@ export type LookupField = {
   options?: { value: string; label: string }[];
   /** Typed in capitals, for codes */
   uppercase?: boolean;
+  /** May stay empty (the browser does not insist on it), e.g. an employee's separation date */
+  optional?: boolean;
 };
 
 export type LookupDialogValues = Record<string, string>;
@@ -135,6 +137,7 @@ function LookupDialog({
                   label={f.label}
                   type={f.type === "date" ? "date" : undefined}
                   maxLength={f.maxLength}
+                  required={!f.optional}
                   value={values[f.key] ?? ""}
                   onChange={(e) => setValue(f, e.target.value)}
                 />
