@@ -76,14 +76,14 @@ const lengthOf = (text) => Array.from(text).length;
 
 // "2021-02-30" looks like a date but is not one (JavaScript would quietly turn it into 2 March).
 // Writing the date back out and getting the same text proves it is a real calendar day.
-function isRealDate(text) {
+export function isRealDate(text) {
   if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const parsed = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
 }
 
 // Today's date in the company time zone, as YYYY-MM-DD
-const todayText = () =>
+export const todayText = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: businessTimeZone(), year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(new Date());
 
