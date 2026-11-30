@@ -57,9 +57,10 @@ describe('S3-DEV-03 access', () => {
     assert.equal((await (await as('ad@x.co')).get('/api/employees')).status, 403);
   });
 
-  test('there is no delete route yet', async () => {
+  test('a viewer cannot delete or restore (needs EMPLOYEE_DELETE, S3-DEV-05)', async () => {
     const c = await viewer();
-    assert.equal((await c.delete('/api/employees/00001')).status, 404);
+    assert.equal((await c.delete('/api/employees/00001')).status, 403);
+    assert.equal((await c.patch('/api/employees/00001/restore')).status, 403);
   });
 });
 
