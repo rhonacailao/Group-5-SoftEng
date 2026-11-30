@@ -57,9 +57,9 @@ describe('S3-DEV-03 access', () => {
     assert.equal((await (await as('ad@x.co')).get('/api/employees')).status, 403);
   });
 
-  test('only GET exists', async () => {
+  test('there is no delete route yet', async () => {
     const c = await viewer();
-    assert.equal((await c.post('/api/employees', {})).status, 404);
+    assert.equal((await c.delete('/api/employees/00001')).status, 404);
   });
 });
 

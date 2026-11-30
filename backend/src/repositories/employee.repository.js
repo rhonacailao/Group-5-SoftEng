@@ -60,6 +60,68 @@ function toEmployee(row) {
   };
 }
 
+// S3-DEV-04: one employee by number (null when there is none), with the current job like the list.
+// lock = true makes other writers wait until this transaction ends (used before an edit).
+export async function findByEmpNo(empNo, db = pool, { lock = false } = {}) {
+  if (lock) await db.query('SELECT 1 FROM employee WHERE empno = $1 FOR UPDATE', [empNo]);
+  const { rows } = await db.query(`SELECT b.* FROM (${BASE('$2')}) b WHERE b.empno = $1`, [empNo, businessTimeZone()]);
+  return rows[0] ? toEmployee(rows[0]) : null;
+}
+
+// Employee numbers are five digits. The sample data uses odd numbers (00001, 00003 ... 00063), so the
+// next one is the highest number plus 2. Call it inside a transaction that holds lockNumbers().
+export async function nextNumber(db = pool) {
+  const { rows } = await db.query(
+    `SELECT COALESCE(max(empno::int), -1) + 2 AS next FROM employee WHERE empno ~ '^[0-9]{5}$'`,
+  );
+  return Number(rows[0].next);
+}
+
+// Two people adding an employee at the same moment would be given the same number, so inserts take
+// this lock first. It is released by itself when the transaction ends.
+export async function lockNumbers(db) {
+  await db.query(`SELECT pg_advisory_xact_lock(hashtext('employee.empno'))`);
+}
+
+export async function insert(db, { empNo, lastName, firstName, gender, birthDate, hireDate, sepDate }) {
+  await db.query(
+    `INSERT INTO employee (empno, lastname, firstname, gender, birthdate, hiredate, sepdate)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [empNo, lastName, firstName, gender, birthDate, hireDate, sepDate],
+  );
+  return findByEmpNo(empNo, db);
+}
+
+// Changes only the fields given. The employee number never changes: job history and the user
+// account link point at it.
+export async function update(db, empNo, changes) {
+  const columns = {
+    lastName: 'lastname', firstName: 'firstname', gender: 'gender',
+    birthDate: 'birthdate', hireDate: 'hiredate', sepDate: 'sepdate',
+  };
+  const sets = [];
+  const params = [empNo];
+  for (const [key, column] of Object.entries(columns)) {
+    if (key in changes) {
+      params.push(changes[key]);
+      sets.push(`${column} = $${params.length}`);
+    }
+  }
+  if (sets.length > 0) await db.query(`UPDATE employee SET ${sets.join(', ')} WHERE empno = $1`, params);
+  return findByEmpNo(empNo, db);
+}
+
+// The oldest and newest job history dates of one employee (null, null when there is none).
+// An edit of the hire or separation date must not leave job history outside that period.
+export async function jobHistoryRange(db, empNo) {
+  const { rows } = await db.query(
+    `SELECT to_char(min(effdate), 'YYYY-MM-DD') AS first, to_char(max(effdate), 'YYYY-MM-DD') AS last
+       FROM jobhistory WHERE empno = $1`,
+    [empNo],
+  );
+  return { first: rows[0].first, last: rows[0].last };
+}
+
 // Search + filter + paging for the employee list.
 //   search   text in the employee number, last name, first name, or "first last" / "last first"
 //   gender   'M' | 'F'

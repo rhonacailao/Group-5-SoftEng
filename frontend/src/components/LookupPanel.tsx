@@ -9,6 +9,7 @@ import EmptyState from "./EmptyState";
 import ErrorBanner from "./ErrorBanner";
 import Card from "./Card";
 import Badge from "./Badge";
+import Stamp from "./Stamp";
 import { describeError, type ErrorInfo } from "../lib/errorInfo";
 import type {
   DemoStore,
@@ -621,7 +622,12 @@ function LookupPanel({ config, rights, demo, rowActions }: LookupPanelProps) {
                       <td
                         className={`px-4 py-3 text-sm text-dark-grey ${STAMP_CELL}`}
                       >
-                        {row.stamp}
+                        {/* The server sends { action, user, date }; the offline demo still has one line of text */}
+                        {typeof row.stamp === "string" ? (
+                          row.stamp
+                        ) : (
+                          <Stamp value={row.stamp} />
+                        )}
                       </td>
                     </>
                   )}

@@ -1,3 +1,5 @@
+import { withTransaction } from '../config/db.js';
+import { businessTimeZone } from '../config/business.js';
 import * as employees from '../repositories/employee.repository.js';
 import { addStamps } from './stamp.service.js';
 import { HttpError } from '../utils/httpError.js';
@@ -59,4 +61,158 @@ export async function list(query, viewer) {
   const withStamps = await addStamps(rows, 'employee', (e) => e.empNo, viewer);
   // `items` is the name the Human Resources screen reads; `employees` follows the other modules.
   return { employees: withStamps, items: withStamps, total, counts, page, pageSize };
+}
+
+// ---------- S3-DEV-04: create and edit ----------
+
+// The widths Karla's table allows: employee.lastname and firstname VARCHAR(15), empno VARCHAR(5), gender CHAR(1)
+const NAME_MAX = 15;
+const EMPNO_PATTERN = /^\d{5}$/;
+const FIELD_KEYS = ['lastName', 'firstName', 'gender', 'birthDate', 'hireDate', 'sepDate'];
+
+// Letters count, not bytes: an emoji is ONE character even though JavaScript's .length says 2
+const lengthOf = (text) => Array.from(text).length;
+
+// "2021-02-30" looks like a date but is not one (JavaScript would quietly turn it into 2 March).
+// Writing the date back out and getting the same text proves it is a real calendar day.
+function isRealDate(text) {
+  if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
+}
+
+// Today's date in the company time zone, as YYYY-MM-DD
+const todayText = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: businessTimeZone(), year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date());
+
+function checkName(raw, label) {
+  if (typeof raw !== 'string' || raw.trim() === '') return { error: `${label} is required.` };
+  const value = raw.trim();
+  if (/[\u0000-\u001f\u007f]/.test(value)) return { error: `${label} has characters that are not allowed.` };
+  if (lengthOf(value) > NAME_MAX) return { error: `${label} can be at most ${NAME_MAX} characters.` };
+  return { value };
+}
+
+function checkGender(raw) {
+  const value = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (!GENDERS.includes(value)) return { error: 'Gender must be M or F.' };
+  return { value };
+}
+
+function checkDate(raw, label, { required }) {
+  const value = typeof raw === 'string' ? raw.trim() : raw;
+  if (value === undefined || value === null || value === '') {
+    return required ? { error: `${label} is required.` } : { value: null };
+  }
+  if (!isRealDate(value)) return { error: `${label} is not a valid date.` };
+  return { value };
+}
+
+// Reads the form. creating = every field is needed. Editing = only the fields sent change, and the
+// date rules are checked on the whole picture (what is sent + what is saved), so sending just a
+// hire date still cannot put it after the separation date.
+function readFields(body, current) {
+  const input = body && typeof body === 'object' ? body : {};
+  const creating = current === null;
+  const errors = {};
+  const values = {};
+  const sent = (key) => creating || input[key] !== undefined;
+
+  const take = (key, check) => {
+    if (!sent(key)) return;
+    const result = check(input[key]);
+    if (result.error) errors[key] = result.error;
+    else values[key] = result.value;
+  };
+  take('lastName', (v) => checkName(v, 'Last name'));
+  take('firstName', (v) => checkName(v, 'First name'));
+  take('gender', checkGender);
+  take('birthDate', (v) => checkDate(v, 'Birth date', { required: true }));
+  take('hireDate', (v) => checkDate(v, 'Hire date', { required: true }));
+  take('sepDate', (v) => checkDate(v, 'Separation date', { required: false }));
+
+  if (!creating && !FIELD_KEYS.some((key) => input[key] !== undefined)) {
+    throw new HttpError(400, 'Nothing to change.', {
+      errors: { form: 'Send at least one field to change. The employee number cannot be changed.' },
+    });
+  }
+
+  // Date rules, on the final values
+  const final = { ...(current ?? {}), ...values };
+  if (!errors.birthDate && !errors.hireDate && final.birthDate && final.hireDate && final.hireDate <= final.birthDate) {
+    errors.hireDate = 'Hire date must be after the birth date.';
+  }
+  if (!errors.birthDate && final.birthDate && final.birthDate > todayText() && sent('birthDate')) {
+    errors.birthDate = 'Birth date cannot be in the future.';
+  }
+  if (!errors.sepDate && !errors.hireDate && final.sepDate && final.hireDate && final.sepDate < final.hireDate) {
+    errors.sepDate = 'Separation date cannot be before the hire date.';
+  }
+  if (Object.keys(errors).length > 0) throw new HttpError(400, 'Please check the form.', { errors });
+  return values;
+}
+
+// A bad-looking number in the address is a plain 404, as if the employee did not exist
+function parseEmpNo(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!EMPNO_PATTERN.test(value)) throw new HttpError(404, 'Employee not found');
+  return value;
+}
+
+const numberText = (n) => String(n).padStart(5, '0');
+const NUMBERS_USED_UP = () =>
+  new HttpError(409, 'No employee numbers are left (the highest is 99999).', { code: 'NUMBERS_USED_UP' });
+
+// GET /api/employees/next-number : what the Add form shows. The number is only given out for real
+// when the employee is saved, so two people looking at the form at once can see the same one.
+export async function nextNumber() {
+  const next = await employees.nextNumber();
+  if (next > 99999) throw NUMBERS_USED_UP();
+  return numberText(next);
+}
+
+// GET /api/employees/:empNo
+export async function get(rawEmpNo, viewer) {
+  const employee = await employees.findByEmpNo(parseEmpNo(rawEmpNo));
+  if (!employee) throw new HttpError(404, 'Employee not found');
+  return (await addStamps([employee], 'employee', (e) => e.empNo, viewer))[0];
+}
+
+// POST /api/employees : the number is chosen by the server, never by the form
+export async function create(actor, body) {
+  const fields = readFields(body, null);
+  return withTransaction(actor.email, async (db) => {
+    await employees.lockNumbers(db);
+    const next = await employees.nextNumber(db);
+    if (next > 99999) throw NUMBERS_USED_UP();
+    return employees.insert(db, { empNo: numberText(next), ...fields });
+  });
+}
+
+// PATCH /api/employees/:empNo : everything except the number can change
+export async function update(actor, rawEmpNo, body) {
+  const empNo = parseEmpNo(rawEmpNo);
+  return withTransaction(actor.email, async (db) => {
+    const current = await employees.findByEmpNo(empNo, db, { lock: true });
+    if (!current) throw new HttpError(404, 'Employee not found');
+    const changes = readFields(body, current);
+    // Drop what did not really change, so an unchanged save leaves the audit log alone
+    for (const key of Object.keys(changes)) if (changes[key] === current[key]) delete changes[key];
+    if (Object.keys(changes).length === 0) return current;
+
+    // Job history must stay inside the time the person worked here
+    if ('hireDate' in changes || 'sepDate' in changes) {
+      const range = await employees.jobHistoryRange(db, empNo);
+      if ('hireDate' in changes && range.first && changes.hireDate > range.first) {
+        const message = `Hire date cannot be after ${range.first}, the first job history record.`;
+        throw new HttpError(409, message, { errors: { hireDate: message }, code: 'JOB_HISTORY_OUTSIDE_EMPLOYMENT' });
+      }
+      if ('sepDate' in changes && changes.sepDate && range.last && changes.sepDate < range.last) {
+        const message = `Separation date cannot be before ${range.last}, the last job history record.`;
+        throw new HttpError(409, message, { errors: { sepDate: message }, code: 'JOB_HISTORY_OUTSIDE_EMPLOYMENT' });
+      }
+    }
+    return employees.update(db, empNo, changes);
+  });
 }

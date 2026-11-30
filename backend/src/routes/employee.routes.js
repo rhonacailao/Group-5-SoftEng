@@ -21,4 +21,12 @@ const HR_ACCESS = [
 
 router.get('/', requirePermission(...HR_ACCESS), employees.list);
 
+// S3-DEV-04: next-number must stay above /:empNo, or "next-number" would be read as an employee number
+router.get('/next-number', requirePermission('EMPLOYEE_ADD'), employees.nextNumber);
+router.get('/:empNo', requirePermission(...HR_ACCESS), employees.get);
+
+// Each change needs its own right (per-action check)
+router.post('/', requirePermission('EMPLOYEE_ADD'), employees.create);
+router.patch('/:empNo', requirePermission('EMPLOYEE_EDIT'), employees.update);
+
 export default router;
