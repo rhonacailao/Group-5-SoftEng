@@ -105,3 +105,63 @@ Database delete guards prevent deletion of an employee, department, or job while
 dependent job history or sales records remain. These guards raise a foreign-key
 error with a clear message and a hint for removing or reassigning the child
 records first.
+
+## 10. Query Indexes
+
+The `20261130173000_lookup_indexes.sql` migration adds indexes for
+sales customer/employee/date filters, job history job/department lookups,
+sales-detail product lookups, payment-to-sales lookups, and product price
+history retrieval. Existing primary-key, HR employee-history, user-management,
+and customer/product search indexes are reused rather than duplicated.
+
+After applying the migration, verify the expected indexes in Supabase SQL
+Editor:
+
+```sql
+SELECT indexname, tablename
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND indexname IN (
+    'sales_custno_idx',
+    'sales_empno_idx',
+    'sales_salesdate_idx',
+    'jobhistory_jobcode_idx',
+    'jobhistory_deptcode_idx',
+    'salesdetail_prodcode_idx',
+    'payment_transno_idx',
+    'pricehist_prodcode_effdate_desc_idx'
+  )
+ORDER BY indexname;
+```
+
+The query should return eight rows.
+
+## 11. Database Backup and Restore
+
+The backup utility requires Node.js and the PostgreSQL client tools (`pg_dump`
+and `pg_restore`) on `PATH`. Set `DATABASE_URL` in the current terminal session
+using a direct connection or session-mode pooler connection from Supabase. Do
+not put the connection string in source control or pass it as a command-line
+argument.
+
+Create and verify a compressed custom-format backup:
+
+```sh
+node scripts/database-backup.mjs backup
+```
+
+By default, the archive is written under `backups/`, which is ignored by Git.
+An output path may be provided as an optional second argument.
+
+Restore an archive:
+
+```sh
+node scripts/database-backup.mjs restore backups/hope-public-<timestamp>.dump
+```
+
+Restore replaces objects in the target database's `public` schema and requires
+typing the exact target host, port, and database name to confirm. It is
+transactional, stops on the first error, and does not drop the `public` schema
+itself or restore Supabase Auth, Storage, or other schemas. Use only a trusted
+archive and verify the target before confirming. Test restoration against a
+disposable development database before relying on it for recovery.
