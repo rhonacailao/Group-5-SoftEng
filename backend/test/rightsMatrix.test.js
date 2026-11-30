@@ -4,8 +4,9 @@ import { startApp, resetDb, loadBusinessTables, seedUser, client, db } from './h
 import customerRouter from '../src/routes/customer.routes.js';
 import productRouter from '../src/routes/product.routes.js';
 import departmentRouter from '../src/routes/department.routes.js';
+import jobRouter from '../src/routes/job.routes.js';
 
-// S2-DEV-08 / S3-DEV-01: one table that says, for EVERY route of the Customer, Product and Department modules, which
+// S2-DEV-08 / S3-DEV-01/02: one table that says, for EVERY route of the Customer, Product and Human Resources modules, which
 // rights open it. The tests below then try every right of both modules against every route, so a
 // route that is too open, too closed or forgotten fails here.
 
@@ -17,6 +18,7 @@ const HR = [
   'JOB_HISTORY_VIEW', 'JOB_HISTORY_ADD', 'JOB_HISTORY_EDIT', 'JOB_HISTORY_DELETE',
 ];
 const VIEW_HR = HR; // S3-DEV-01: any one Human Resources right opens the department screen
+const VIEW_HR_JOBS = HR;
 const VIEW_CUSTOMER = CUSTOMER; // any one customer right opens the screen
 const VIEW_PRODUCT = PRODUCT;   // any one product-module right (products or prices) opens it
 
@@ -44,6 +46,11 @@ const ROUTES = [
   { name: 'view department',       method: 'get',    url: '/api/departments/ZZZ',              allowed: VIEW_HR },
   { name: 'edit department',       method: 'patch',  url: '/api/departments/ZZZ',              allowed: ['DEPARTMENT_EDIT'] },
   { name: 'delete department',     method: 'delete', url: '/api/departments/ZZZ',              allowed: ['DEPARTMENT_DELETE'] },
+  { name: 'list jobs',             method: 'get',    url: '/api/jobs',                         allowed: VIEW_HR_JOBS },
+  { name: 'add job',               method: 'post',   url: '/api/jobs',                         allowed: ['JOB_ADD'] },
+  { name: 'view job',              method: 'get',    url: '/api/jobs/ZZZ',                     allowed: VIEW_HR_JOBS },
+  { name: 'edit job',              method: 'patch',  url: '/api/jobs/ZZZ',                     allowed: ['JOB_EDIT'] },
+  { name: 'delete job',            method: 'delete', url: '/api/jobs/ZZZ',                     allowed: ['JOB_DELETE'] },
 ];
 
 let ctx;
@@ -128,7 +135,7 @@ describe('S2-DEV-08 rights matrix: nothing is left unguarded', () => {
     }));
   }
 
-  for (const [label, router] of [['customer', customerRouter], ['product', productRouter], ['department', departmentRouter]]) {
+  for (const [label, router] of [['customer', customerRouter], ['product', productRouter], ['department', departmentRouter], ['job', jobRouter]]) {
     test(`every ${label} route has a requirePermission check`, () => {
       const found = routesOf(router);
       assert.ok(found.length >= 5);
@@ -140,12 +147,12 @@ describe('S2-DEV-08 rights matrix: nothing is left unguarded', () => {
   }
 
   test('the table above lists every route of both routers (method + path shape)', () => {
-    const shape = (url) => url.replace(/^\/api\/(customers|products|departments)/, '').replace(/C9999|ZZ9999|ZZZ/, ':id').replace(/2026-01-01/, ':date');
+    const shape = (url) => url.replace(/^\/api\/(customers|products|departments|jobs)/, '').replace(/C9999|ZZ9999|ZZZ/, ':id').replace(/2026-01-01/, ':date');
     const tableKeys = new Set(ROUTES.map((r) => `${r.method.toUpperCase()} ${shape(r.url)}`));
-    for (const router of [customerRouter, productRouter, departmentRouter]) {
+    for (const router of [customerRouter, productRouter, departmentRouter, jobRouter]) {
       for (const r of routesOf(router)) {
         for (const method of r.methods) {
-          const path = r.path === '/' ? '' : r.path.replace(/:prodCode|:custNo|:deptCode/, ':id').replace(/:effDate/, ':date');
+          const path = r.path === '/' ? '' : r.path.replace(/:prodCode|:custNo|:deptCode|:jobCode/, ':id').replace(/:effDate/, ':date');
           const key = `${method.toUpperCase()} ${path}`;
           assert.ok(tableKeys.has(key), `missing in table: ${key}`);
         }
