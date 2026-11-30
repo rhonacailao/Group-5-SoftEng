@@ -1,4 +1,5 @@
 import * as employeeService from '../services/employee.service.js';
+import * as profileService from '../services/employeeProfile.service.js';
 
 export async function list(req, res) {
   res.json({ ok: true, ...(await employeeService.list(req.query, req.user)) });
@@ -30,4 +31,8 @@ export async function remove(req, res) {
 export async function restore(req, res) {
   const employee = await employeeService.restore(req.user, req.params.empNo);
   res.json({ ok: true, employee });
+}
+
+export async function profile(req, res) {
+  res.json({ ok: true, profile: await profileService.get(req.params.empNo, req.user) });
 }

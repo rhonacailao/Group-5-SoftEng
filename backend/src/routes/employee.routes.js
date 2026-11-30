@@ -25,6 +25,10 @@ router.get('/', requirePermission(...HR_ACCESS), employees.list);
 router.get('/next-number', requirePermission('EMPLOYEE_ADD'), employees.nextNumber);
 router.get('/:empNo', requirePermission(...HR_ACCESS), employees.get);
 
+// S3-DEV-07: the profile opens with any HR right, like the employee itself. The job timeline inside it
+// (jobs, departments, salaries) is only filled in for JOB_HISTORY_VIEW; the service decides that.
+router.get('/:empNo/profile', requirePermission(...HR_ACCESS), employees.profile);
+
 // Each change needs its own right (per-action check)
 router.post('/', requirePermission('EMPLOYEE_ADD'), employees.create);
 router.patch('/:empNo', requirePermission('EMPLOYEE_EDIT'), employees.update);
