@@ -155,7 +155,7 @@ function readFields(body, current) {
 }
 
 // A bad-looking number in the address is a plain 404, as if the employee did not exist
-function parseEmpNo(raw) {
+export function parseEmpNo(raw) {
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!EMPNO_PATTERN.test(value)) throw new HttpError(404, 'Employee not found');
   return value;
