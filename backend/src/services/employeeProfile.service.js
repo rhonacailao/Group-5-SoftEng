@@ -1,7 +1,7 @@
 import * as employees from '../repositories/employee.repository.js';
 import * as histories from '../repositories/jobhistory.repository.js';
-import * as rightsRepo from '../repositories/rights.repository.js';
 import { addStamps } from './stamp.service.js';
+import { canViewJobHistory } from './jobHistoryAccess.js';
 import { parseEmpNo, todayText } from './employee.service.js';
 import { HttpError } from '../utils/httpError.js';
 
@@ -12,9 +12,6 @@ import { HttpError } from '../utils/httpError.js';
 //   - the profile itself: any Human Resources right (same as the employee screen), or superadmin
 //   - the timeline (it lists jobs, departments and SALARIES): only JOB_HISTORY_VIEW, or superadmin.
 //     Without it `timeline` is null and `timelineVisible` is false, and no salary is in the answer.
-
-const canSeeTimeline = async (viewer) =>
-  viewer?.role === 'superadmin' || (await rightsRepo.userHasAnyRight(viewer.id, ['JOB_HISTORY_VIEW']));
 
 const money = (n) => Math.round(n * 100) / 100;
 
@@ -81,7 +78,7 @@ export async function get(rawEmpNo, viewer) {
   const employee = await employees.findByEmpNo(empNo);
   if (!employee) throw new HttpError(404, 'Employee not found');
 
-  const timelineVisible = await canSeeTimeline(viewer);
+  const timelineVisible = await canViewJobHistory(viewer);
   let timeline = null;
   if (timelineVisible) {
     const rows = await histories.listByEmployee(empNo, { withSalary: true });

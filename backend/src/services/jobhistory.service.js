@@ -1,19 +1,28 @@
 import { pool, withTransaction } from '../config/db.js';
 import * as histories from '../repositories/jobhistory.repository.js';
 import * as employees from '../repositories/employee.repository.js';
-import * as rightsRepo from '../repositories/rights.repository.js';
 import * as audit from '../repositories/audit.repository.js';
 import { addStamps } from './stamp.service.js';
+import { canViewJobHistory } from './jobHistoryAccess.js';
 import { isRealDate } from './employee.service.js';
 import { HttpError } from '../utils/httpError.js';
+
+// A second lock behind the route's own check: if a route were ever wired without JOB_HISTORY_VIEW,
+// reading would still be refused here.
+async function requireView(viewer) {
+  if (!(await canViewJobHistory(viewer))) {
+    throw new HttpError(403, 'You do not have permission to do this.', { code: 'FORBIDDEN' });
+  }
+}
 
 // S3-DEV-06: job history = promotions and transfers. One row says: from this effective date the
 // employee holds this job in this department at this salary. Rows are kept in date order and the
 // newest one that has already started is the CURRENT job.
 //
 // Rights (Human Resources module): JOB_HISTORY_VIEW opens the list and is the ONLY right that shows
-// salaries. ADD / EDIT / DELETE each allow just their own action. The answer to an add/edit/delete
-// carries the salary only when that user also holds JOB_HISTORY_VIEW (or is superadmin).
+// job history or salaries (S3-DEV-08, see jobHistoryAccess.js). ADD / EDIT / DELETE each allow just
+// their own action. The answer to an add/edit/delete holds the record only when that user also has
+// JOB_HISTORY_VIEW (or is superadmin); otherwise it is just the record id.
 
 const EMPNO_PATTERN = /^\d{5}$/;
 const JOB_PATTERN = /^[A-Z0-9]{2,4}$/;
@@ -34,8 +43,6 @@ function parseRecordId(raw) {
   return { jobCode: match[1], effDate: match[2] };
 }
 
-const canSeeSalary = async (viewer) =>
-  viewer?.role === 'superadmin' || (await rightsRepo.userHasAnyRight(viewer.id, ['JOB_HISTORY_VIEW']));
 
 // The employee row, locked while we check dates against it (so a parallel edit of the hire or
 // separation date, or another history change for the same person, waits its turn)
@@ -45,7 +52,14 @@ async function lockEmployee(db, empNo) {
   return employee;
 }
 
-const toPublic = ({ _salary, ...record }) => record; // eslint-disable-line no-unused-vars
+// What a caller may get back about a record. A person who may VIEW job history gets the whole record.
+// Someone who may only add, edit or delete gets nothing about the job, department, date or salary
+// beyond the record id (which they typed themselves): otherwise a write right would leak history.
+function forViewer(record, canView) {
+  if (!canView) return { code: record.code, empNo: record.empNo };
+  const { _salary, ...rest } = record; // eslint-disable-line no-unused-vars
+  return rest;
+}
 
 // ---------- reading the form ----------
 
@@ -108,7 +122,7 @@ const fieldError = (field, message, status = 400, code) =>
 
 // The job and department must exist; the date must sit inside the time the person works here and
 // must not already be used by another record of the same person.
-async function checkRules(db, employee, final, ownKey) {
+async function checkRules(db, employee, final, ownKey, canView) {
   if (!(await histories.jobExists(db, final.jobCode))) throw fieldError('jobCode', `Job ${final.jobCode} does not exist.`);
   if (!(await histories.departmentExists(db, final.deptCode))) {
     throw fieldError('deptCode', `Department ${final.deptCode} does not exist.`);
@@ -121,7 +135,9 @@ async function checkRules(db, employee, final, ownKey) {
   }
   const taken = await histories.jobOnDate(db, employee.empNo, final.effDate);
   if (taken && `${taken}_${final.effDate}` !== ownKey) {
-    throw fieldError('effDate', `This employee already has a job history record on ${final.effDate} (${taken}). Each date can be used once.`, 409, 'DATE_TAKEN');
+    // The job on that day is job history, so only a viewer is told which job it is
+    const which = canView ? ` (${taken})` : '';
+    throw fieldError('effDate', `This employee already has a job history record on ${final.effDate}${which}. Each date can be used once.`, 409, 'DATE_TAKEN');
   }
 }
 
@@ -131,35 +147,37 @@ const keyOf = (r) => `${r.empNo}|${r.jobCode}|${r.effDate}`; // the key Karla's 
 
 // GET /api/employees/:empNo/job-history
 export async function list(rawEmpNo, viewer) {
+  await requireView(viewer);
   const empNo = parseEmpNo(rawEmpNo);
   if (!(await employees.findByEmpNo(empNo))) throw new HttpError(404, 'Employee not found');
-  const rows = await histories.listByEmployee(empNo, { withSalary: await canSeeSalary(viewer) });
+  const rows = await histories.listByEmployee(empNo, { withSalary: true });
   const items = await addStamps(rows, 'jobhistory', keyOf, viewer);
   return { items, total: items.length };
 }
 
 // GET /api/employees/:empNo/job-history/:recordId
 export async function get(rawEmpNo, rawRecordId, viewer) {
+  await requireView(viewer);
   const empNo = parseEmpNo(rawEmpNo);
   const { jobCode, effDate } = parseRecordId(rawRecordId);
   if (!(await employees.findByEmpNo(empNo))) throw new HttpError(404, 'Employee not found');
-  const record = await histories.find(pool, empNo, jobCode, effDate, { withSalary: await canSeeSalary(viewer) });
+  const record = await histories.find(pool, empNo, jobCode, effDate, { withSalary: true });
   if (!record) throw new HttpError(404, 'Job history record not found');
-  return (await addStamps([toPublic(record)], 'jobhistory', keyOf, viewer))[0];
+  return (await addStamps([forViewer(record, true)], 'jobhistory', keyOf, viewer))[0];
 }
 
 // POST /api/employees/:empNo/job-history
 export async function create(actor, rawEmpNo, body) {
   const empNo = parseEmpNo(rawEmpNo);
   const fields = readFields(body, { creating: true });
-  const withSalary = await canSeeSalary(actor);
+  const canView = await canViewJobHistory(actor);
 
   try {
     return await withTransaction(actor.email, async (db) => {
       const employee = await lockEmployee(db, empNo);
-      await checkRules(db, employee, fields, null);
+      await checkRules(db, employee, fields, null, canView);
       await histories.insert(db, { empNo, ...fields });
-      return toPublic(await histories.find(db, empNo, fields.jobCode, fields.effDate, { withSalary }));
+      return forViewer(await histories.find(db, empNo, fields.jobCode, fields.effDate, { withSalary: true }), canView);
     });
   } catch (err) {
     if (err.code === '23505') {
@@ -174,24 +192,24 @@ export async function update(actor, rawEmpNo, rawRecordId, body) {
   const empNo = parseEmpNo(rawEmpNo);
   const { jobCode, effDate } = parseRecordId(rawRecordId);
   const changes = readFields(body, { creating: false });
-  const withSalary = await canSeeSalary(actor);
+  const canView = await canViewJobHistory(actor);
 
   try {
     return await withTransaction(actor.email, async (db) => {
       const employee = await lockEmployee(db, empNo);
-      const current = await histories.find(db, empNo, jobCode, effDate, { withSalary, lock: true });
+      const current = await histories.find(db, empNo, jobCode, effDate, { withSalary: true, lock: true });
       if (!current) throw new HttpError(404, 'Job history record not found');
 
       // Drop what did not really change, so an unchanged save leaves the audit log alone
       const now = { jobCode: current.jobCode, deptCode: current.deptCode, effDate: current.effDate, salary: current._salary };
       for (const key of Object.keys(changes)) if (changes[key] === now[key]) delete changes[key];
-      if (Object.keys(changes).length === 0) return toPublic(current);
+      if (Object.keys(changes).length === 0) return forViewer(current, canView);
 
       const final = { ...now, ...changes };
-      await checkRules(db, employee, final, current.code);
+      await checkRules(db, employee, final, current.code, canView);
       await histories.update(db, empNo, jobCode, effDate, changes);
 
-      const saved = await histories.find(db, empNo, final.jobCode, final.effDate, { withSalary });
+      const saved = await histories.find(db, empNo, final.jobCode, final.effDate, { withSalary: true });
       if (final.jobCode !== jobCode || final.effDate !== effDate) {
         // The database trigger files this EDIT under the OLD key (job and date are the key). The row is
         // looked up by its NEW key, so the log needs one line under the new key too, or the moved
@@ -205,7 +223,7 @@ export async function update(actor, rawEmpNo, rawRecordId, body) {
           db,
         );
       }
-      return toPublic(saved);
+      return forViewer(saved, canView);
     });
   } catch (err) {
     if (err.code === '23505') {
@@ -221,13 +239,13 @@ export async function update(actor, rawEmpNo, rawRecordId, body) {
 export async function remove(actor, rawEmpNo, rawRecordId) {
   const empNo = parseEmpNo(rawEmpNo);
   const { jobCode, effDate } = parseRecordId(rawRecordId);
-  const withSalary = await canSeeSalary(actor);
+  const canView = await canViewJobHistory(actor);
 
   return withTransaction(actor.email, async (db) => {
     await lockEmployee(db, empNo);
-    const current = await histories.find(db, empNo, jobCode, effDate, { withSalary, lock: true });
+    const current = await histories.find(db, empNo, jobCode, effDate, { withSalary: true, lock: true });
     if (!current) throw new HttpError(404, 'Job history record not found');
     await histories.remove(db, empNo, jobCode, effDate);
-    return toPublic(current);
+    return forViewer(current, canView);
   });
 }
