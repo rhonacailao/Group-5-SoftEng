@@ -3,13 +3,20 @@ import assert from 'node:assert/strict';
 import { startApp, resetDb, loadBusinessTables, seedUser, client, db } from './helpers/setup.js';
 import customerRouter from '../src/routes/customer.routes.js';
 import productRouter from '../src/routes/product.routes.js';
+import departmentRouter from '../src/routes/department.routes.js';
 
-// S2-DEV-08: one table that says, for EVERY route of the Customer and Product modules, which
+// S2-DEV-08 / S3-DEV-01: one table that says, for EVERY route of the Customer, Product and Department modules, which
 // rights open it. The tests below then try every right of both modules against every route, so a
 // route that is too open, too closed or forgotten fails here.
 
 const CUSTOMER = ['CUSTOMER_ADD', 'CUSTOMER_EDIT', 'CUSTOMER_DELETE'];
 const PRODUCT = ['PRODUCT_ADD', 'PRODUCT_EDIT', 'PRODUCT_DELETE', 'PRICE_ADD', 'PRICE_EDIT', 'PRICE_DELETE'];
+const HR = [
+  'JOB_ADD', 'JOB_EDIT', 'JOB_DELETE', 'DEPARTMENT_ADD', 'DEPARTMENT_EDIT', 'DEPARTMENT_DELETE',
+  'EMPLOYEE_ADD', 'EMPLOYEE_EDIT', 'EMPLOYEE_DELETE',
+  'JOB_HISTORY_VIEW', 'JOB_HISTORY_ADD', 'JOB_HISTORY_EDIT', 'JOB_HISTORY_DELETE',
+];
+const VIEW_HR = HR; // S3-DEV-01: any one Human Resources right opens the department screen
 const VIEW_CUSTOMER = CUSTOMER; // any one customer right opens the screen
 const VIEW_PRODUCT = PRODUCT;   // any one product-module right (products or prices) opens it
 
@@ -32,6 +39,11 @@ const ROUTES = [
   { name: 'add price',             method: 'post',   url: '/api/products/ZZ9999/prices',       allowed: ['PRICE_ADD'] },
   { name: 'edit price',            method: 'patch',  url: '/api/products/ZZ9999/prices/2026-01-01',  allowed: ['PRICE_EDIT'] },
   { name: 'delete price',          method: 'delete', url: '/api/products/ZZ9999/prices/2026-01-01',  allowed: ['PRICE_DELETE'] },
+  { name: 'list departments',      method: 'get',    url: '/api/departments',                  allowed: VIEW_HR },
+  { name: 'add department',        method: 'post',   url: '/api/departments',                  allowed: ['DEPARTMENT_ADD'] },
+  { name: 'view department',       method: 'get',    url: '/api/departments/ZZZ',              allowed: VIEW_HR },
+  { name: 'edit department',       method: 'patch',  url: '/api/departments/ZZZ',              allowed: ['DEPARTMENT_EDIT'] },
+  { name: 'delete department',     method: 'delete', url: '/api/departments/ZZZ',              allowed: ['DEPARTMENT_DELETE'] },
 ];
 
 let ctx;
@@ -56,9 +68,9 @@ before(async () => {
     }
     users.set(key, await login(email));
   };
-  for (const code of [...CUSTOMER, ...PRODUCT]) await make(code, 'user', [code]);
+  for (const code of [...CUSTOMER, ...PRODUCT, ...HR]) await make(code, 'user', [code]);
   await make('none', 'user', []);
-  await make('other', 'user', ['SALES_ADD', 'EMPLOYEE_ADD'].filter(Boolean)); // rights of other modules only
+  await make('other', 'user', ['SALE_ADD', 'REPORT_TOP_SALES']); // rights of other modules only
   await make('admin', 'admin', []);
   await make('superadmin', 'superadmin', []);
 });
@@ -70,7 +82,7 @@ describe('S2-DEV-08 rights matrix: every route, every right', () => {
   test('the rights used by this table really exist in the database', async () => {
     const { rows } = await db.query(`SELECT right_code FROM rights`);
     const known = new Set(rows.map((r) => r.right_code));
-    for (const code of [...CUSTOMER, ...PRODUCT]) assert.ok(known.has(code), code);
+    for (const code of [...CUSTOMER, ...PRODUCT, ...HR]) assert.ok(known.has(code), code);
     // and the "other" user really holds rights of another module (otherwise that row proves nothing)
     const held = (await db.query(`SELECT count(*) n FROM user_permission up JOIN app_user u USING (user_id) WHERE u.email='other@matrix.co'`)).rows[0].n;
     assert.ok(Number(held) >= 1);
@@ -83,7 +95,7 @@ describe('S2-DEV-08 rights matrix: every route, every right', () => {
 
   for (const route of ROUTES) {
     describe(`${route.name} (${route.method.toUpperCase()} ${route.url})`, () => {
-      for (const code of [...CUSTOMER, ...PRODUCT]) {
+      for (const code of [...CUSTOMER, ...PRODUCT, ...HR]) {
         const shouldPass = route.allowed.includes(code);
         test(`${code} alone -> ${shouldPass ? 'allowed' : '403'}`, async () => {
           const { status, body } = await send(users.get(code), route);
@@ -116,10 +128,10 @@ describe('S2-DEV-08 rights matrix: nothing is left unguarded', () => {
     }));
   }
 
-  for (const [label, router] of [['customer', customerRouter], ['product', productRouter]]) {
+  for (const [label, router] of [['customer', customerRouter], ['product', productRouter], ['department', departmentRouter]]) {
     test(`every ${label} route has a requirePermission check`, () => {
       const found = routesOf(router);
-      assert.ok(found.length >= 7);
+      assert.ok(found.length >= 5);
       for (const r of found) assert.ok(r.handlers.includes('checkPermission'), `${r.methods} ${r.path} has no permission check`);
     });
     test(`the ${label} router asks for a login before anything else`, () => {
@@ -128,12 +140,12 @@ describe('S2-DEV-08 rights matrix: nothing is left unguarded', () => {
   }
 
   test('the table above lists every route of both routers (method + path shape)', () => {
-    const shape = (url) => url.replace(/^\/api\/(customers|products)/, '').replace(/C9999|ZZ9999/, ':id').replace(/2026-01-01/, ':date');
+    const shape = (url) => url.replace(/^\/api\/(customers|products|departments)/, '').replace(/C9999|ZZ9999|ZZZ/, ':id').replace(/2026-01-01/, ':date');
     const tableKeys = new Set(ROUTES.map((r) => `${r.method.toUpperCase()} ${shape(r.url)}`));
-    for (const router of [customerRouter, productRouter]) {
+    for (const router of [customerRouter, productRouter, departmentRouter]) {
       for (const r of routesOf(router)) {
         for (const method of r.methods) {
-          const path = r.path === '/' ? '' : r.path.replace(/:prodCode|:custNo/, ':id').replace(/:effDate/, ':date');
+          const path = r.path === '/' ? '' : r.path.replace(/:prodCode|:custNo|:deptCode/, ':id').replace(/:effDate/, ':date');
           const key = `${method.toUpperCase()} ${path}`;
           assert.ok(tableKeys.has(key), `missing in table: ${key}`);
         }
