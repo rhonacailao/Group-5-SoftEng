@@ -63,7 +63,12 @@ Do not apply unreviewed migrations to the shared database.
 
 ## 5. Local Demo Data
 
-The configured `supabase/seed.sql` adds three demo customers, three products, and two effective-date prices per product. It runs after migrations with `npx.cmd supabase db reset` against the local Supabase database. The inserts use `ON CONFLICT DO NOTHING`, so re-running the seed does not duplicate records or overwrite existing rows.
+The configured `supabase/seed.sql` adds three demo customers, three products,
+and two effective-date prices per product. It also adds three demo departments,
+three jobs, four employees, and five related job history entries. It runs after
+migrations with `npx.cmd supabase db reset` against the local Supabase database.
+The inserts use `ON CONFLICT DO NOTHING`, so re-running the seed does not
+duplicate records or overwrite existing rows.
 
 The demo product codes are `DM9001` through `DM9003`; their price histories use effective dates `2025-01-01` and `2025-06-01`.
 
@@ -93,3 +98,10 @@ The Supabase CLI has encountered a database connection timeout during migration 
 The SQL Editor works, but CLI migration connectivity still requires verification.
 
 Database migrations must not be applied until the connection issue is resolved.
+
+## 9. HR Delete Validation
+
+Database delete guards prevent deletion of an employee, department, or job while
+dependent job history or sales records remain. These guards raise a foreign-key
+error with a clear message and a hint for removing or reassigning the child
+records first.
