@@ -29,4 +29,9 @@ router.get('/:empNo', requirePermission(...HR_ACCESS), employees.get);
 router.post('/', requirePermission('EMPLOYEE_ADD'), employees.create);
 router.patch('/:empNo', requirePermission('EMPLOYEE_EDIT'), employees.update);
 
+// S3-DEV-05: separating (soft delete) and restoring both need the Delete right; the Rights dialog
+// has no separate Restore right. /restore is a longer path than /:empNo, so the order does not matter.
+router.delete('/:empNo', requirePermission('EMPLOYEE_DELETE'), employees.remove);
+router.patch('/:empNo/restore', requirePermission('EMPLOYEE_DELETE'), employees.restore);
+
 export default router;
