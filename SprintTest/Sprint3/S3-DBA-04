@@ -1,0 +1,21 @@
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DBA-04
+Task Name: Verify child-record delete checks for employee, department, job
+Assigned Team Member: Karla Mae Ibuig (DB Admin)
+Sprint / Week: Sprint 3 / Week 6
+Objective: Verify child-record delete protection across employee, department, and job so parent records referenced by child records cannot be deleted.
+
+Test Case ID: TC-S3-DBA-04
+Test Component: HR Child-Record Delete Guards (S3-DBA-04)
+Test Description: Verify that deleting a department, job, or employee referenced by dependent records fails with a foreign-key violation (23503), while unreferenced test records can be deleted inside a rolled-back transaction.
+
+Test Steps:
+-Inside BEGIN; ... ROLLBACK;, attempt to DELETE a department and a job that have active/referenced employees or history rows.
+-Inside BEGIN; ... ROLLBACK;, attempt to DELETE an employee that has dependent child records (such as job history or linked records).
+-Insert an isolated, unreferenced test row and verify DELETE succeeds when no child records exist.
+
+Expected Result: Referenced department, job, and employee deletions are blocked (23503), while unreferenced rows delete cleanly.
+Actual Result: Child-record delete checks for employee, department, and job verified.
+
+Status: PASS ✅

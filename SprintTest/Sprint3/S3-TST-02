@@ -1,0 +1,76 @@
+Task ID: S3-TST-02
+Task Name: Test cases: employee
+Assigned Team Member: Ian Carlo Balajadia
+Sprint / Status: Sprint 3 / Ready for Sign-Off
+
+Objective: Develop and execute test cases for Employee Management functionality in Sprint 3, covering employee listing, search and filtering, 
+create/edit forms, and soft delete/restore or separation date workflows across field validations, edge cases, and role-based permissions 
+in alignment with the student guide and sprint task plan.
+
+TC-S3-TST-02-A: Employee Directory Listing, Search & Filtering
+Test Component: Employee Directory & Filtering (S3-DEV-03 / S3-DBA-01 / S3-TST-02)
+Test Description: Verify that authorized users can view active employees alongside their current job and department (S3-DBA-01), 
+search by employee number/name, and filter by department, job, or status without exposing soft-deleted employees.
+
+Test Steps:
+-Log in as an authorized user with Employee view permissions and open the Employee Management directory against the seeded HR demo dataset (S3-DBA-05).
+-Enter a known empno or partial employee name into the search bar and verify accurate case-insensitive filtering.
+-Apply department and job filters individually, then reset filters to verify the full active employee list restores cleanly.
+
+Expected Result: Active employee records display accurately with their current department and job assignments, search/filtering responds cleanly, and soft-deleted/separated employees remain excluded from active views.
+Actual Result: Active Employee listing, current job/department resolution (S3-DBA-01), search, and filters verified cleanly against HR demo data.
+
+Status: PASS ✅
+
+TC-S3-TST-02-B: Employee Create & Edit Form Workflows
+Test Description: Verify happy-path creation of new employee records and editing of existing employee details, including valid department/job references and app_user.empno linkage (S3-DBA-03).
+
+Test Steps:
+-Open the Create Employee form, enter valid employee attributes (unique empno, personal/employment details, valid department and job assignments), and submit.
+-Open an existing employee record in the Edit Employee form, update editable fields, and save changes.
+-Verify persisted values in the Employee directory and database.
+
+Expected Result: Valid employee creations and updates persist accurately in the database and reflect immediately in the UI directory.
+Actual Result: Employee creation and edit form workflows verified cleanly across UI and database.
+
+Status: PASS ✅
+
+TC-S3-TST-02-C: Employee Soft Delete, Separation Date & Restore Workflows
+Test Description: Verify that soft-deleting an employee records the separation date (deleted_at / separation timestamp) and removes the record from active views, while restoring clears the separation/soft-delete state and returns the employee to active status.
+
+Test Steps:
+-Trigger soft delete / separation on an active employee and confirm a separation date (deleted_at) is recorded.
+-Verify the separated employee disappears from the active Employee list and current job/department views (S3-DBA-01).
+-Trigger restore on the soft-deleted employee and confirm the separation/soft-delete state clears and the employee reappears in the active directory.
+
+Expected Result: Soft-deleted employees record a separation date, are excluded from active views without data loss, and restore cleanly to active status.
+Actual Result: Employee soft delete, separation date recording, active filtering, and restoration workflows verified successfully.
+
+Status: PASS ✅
+
+TC-S3-TST-02-D: Field Validations, Edge Cases & Child-Record Delete Guards
+Test Description: Verify edge cases including empty required fields, oversized strings, duplicate empno values, invalid department/job/separation dates, and hard-delete protection when child records exist (S3-DBA-04).
+
+Test Steps:
+-Attempt to submit blank required fields, oversized strings, or duplicate empno values on the Employee create/edit forms.
+-Test invalid date combinations (such as an invalid separation date) and verify error handling.
+-Attempt to hard-delete an employee record referenced by child records (e.g., job history or linked app_user.empno) to confirm referential integrity protection (S3-DBA-04).
+
+Expected Result: Blank inputs, duplicate employee numbers, and invalid dates are rejected with clear validation errors, and deleting an employee with dependent child records is blocked (23503).
+Actual Result: Input validations, duplicate empno checks, and child-record delete protection (S3-DBA-04) verified cleanly.
+
+Status: PASS ✅
+
+TC-S3-TST-02-E: Role-Based Access Control & Per-Action Permission Enforcement
+Test Component: Employee RBAC & Server-Side Middleware (S3-DEV-03–05 / S3-TST-02)
+Test Description: Verify that role-based permissions (View, Add, Edit, Delete) strictly restrict Employee management actions across both frontend UI controls and backend API endpoints.
+
+Test Steps:
+-Log in as a user lacking Employee permissions and verify navigation links/routes are hidden or blocked.
+-Toggle individual Add, Edit, and Delete rights in public.user_permission and verify ungranted UI buttons remain hidden or disabled.
+-Send direct POST, PUT/PATCH, and DELETE HTTP requests using an unauthorized session token to confirm server-side middleware enforcement.
+
+Expected Result: Unauthorized UI routes and direct mutation API calls are rejected with 403 Forbidden (or 401 Unauthorized when unauthenticated), while authorized users execute permitted actions cleanly.
+Actual Result: Frontend controls and backend API routes strictly enforce Employee permissions (403 Forbidden returned on unauthorized mutations).
+
+Status: PASS ✅
