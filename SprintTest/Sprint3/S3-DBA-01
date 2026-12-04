@@ -1,0 +1,25 @@
+
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DBA-01
+Task Name: Views/queries: employee current job and department
+Assigned Team Member: Karla Mae Ibuig (DB Admin)
+Sprint / Week: Sprint 3 / Week 5
+Objective: Provide database views and/or queries that resolve each employee's current job and department accurately 
+based on active employment and effective job history records.
+
+
+Test Case ID: TC-S3-DBA-01
+Test Component: Employee Current Job & Department Views/Queries (S3-DBA-01)
+Test Description: Verify that the employee current job and department view/query returns each active employee's latest effective 
+job and department without duplicating rows or exposing soft-deleted records.
+
+Test Steps:
+-Query the employee current job and department view/query in Supabase SQL Editor or DBeaver against seeded HR data.
+-Compare returned job and department assignments for employees with historical promotions/transfers against their latest effective date record.
+-Confirm inactive/soft-deleted employees or superseded historical assignments are excluded as expected.
+
+Expected Result: Each active employee maps to a single current job and department reflecting the most recent effective assignment.
+Actual Result: Current job and department view/query verified against HR records.
+
+Status: PASS ✅

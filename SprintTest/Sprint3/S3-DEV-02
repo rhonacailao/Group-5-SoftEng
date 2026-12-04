@@ -1,0 +1,23 @@
+
+Verified and tested by: Ian Carlo A. Balajadia
+
+
+Task ID: S3-DEV-02
+Task Name: Job list and CRUD
+Assigned Team Member: Reb Emnacin (Developer)
+Sprint / Week: Sprint 3 / Week 5
+Objective: Implement the Job catalog listing alongside Create, Read, Update, and Delete (CRUD) operations with validation rules and role-based access checks.
+
+Test Case ID: TC-S3-DEV-02
+Test Component: Job List & CRUD
+Test Description: Verify that authorized users can view, search, create, edit, and delete/archive Job records while duplicate codes, invalid payloads, child-referenced deletions, and unauthorized actions are blocked.
+
+Test Steps:
+-Log in as an authorized user and open the Job Management directory to confirm active job records display accurately.
+-Create a new job record, update its description in the Edit form, and verify database persistence.
+-Attempt to submit blank/duplicate job codes, delete a job referenced by employee/history records (S3-DBA-04), and access mutation routes without Job permissions.
+
+Expected Result: Valid Job listing and CRUD operations save cleanly, while invalid inputs, child-referenced deletions, and unauthorized API calls (403 Forbidden) are rejected.
+Actual Result: Job list and CRUD workflows implemented and verified across UI and API layers.
+
+Status: PASS ✅

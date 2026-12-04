@@ -1,0 +1,21 @@
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DBA-03
+Task Name: Link app_user.empno to employee
+Assigned Team Member: Karla Mae Ibuig (DB Admin)
+Sprint / Week: Sprint 3 / Week 5
+Objective: Establish and verify the link between app_user.empno and the employee table to connect application user accounts to employee records.
+
+Test Case ID: TC-S3-DBA-03
+Test Component: app_user.empno Foreign Key / Employee Link
+Test Description: Verify that app_user.empno links cleanly to valid employee records and rejects invalid/non-existent empno references.
+
+Test Steps:
+-Query public.app_user joined with the employee table on empno to verify valid existing links.
+-Attempt to set or insert a non-existent empno in public.app_user inside a BEGIN; ... ROLLBACK; block.
+-Confirm PostgreSQL rejects the invalid foreign key reference
+
+Expected Result: Valid empno links resolve cleanly to employee, and non-existent empno values are blocked by referential integrity.
+Actual Result: app_user.empno linkage and foreign key enforcement verified.
+
+Status: PASS ✅
