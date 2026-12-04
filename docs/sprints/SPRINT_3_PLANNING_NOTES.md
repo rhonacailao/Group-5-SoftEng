@@ -15,4 +15,4 @@
 | DB Admin | Create database views/queries for employee current job and department, and populate HR demo/seed data. Configure strategic database indexes, implement backup and restore scripts, and ensure migrations, constraints, and delete checks remain clean and reversible. |
 | UI/UX Designer | Design wireframes for Department, Job, Employee, and profile screens, and design the job timeline component. Produce high-fidelity mockups with developer handoff notes covering required UI states, and conduct a usability review of built screens with a fix list. |
 | Tester | Write and execute test cases for Department/Job, Employee, and Job History (effective dates and salary), plus salary visibility and HR per-right permission tests. Run regression tests for Sprints 1–2, log bug reports, and verify fixes. |
-```[cite: 3, 5, 6]
+```
