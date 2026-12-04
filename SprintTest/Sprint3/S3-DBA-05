@@ -1,0 +1,22 @@
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DBA-05
+Task Name: HR demo data
+Assigned Team Member: Karla Mae Ibuig (DB Admin)
+Sprint / Week: Sprint 3 / Week 6
+Objective: Seed realistic HR demonstration data across departments, jobs, employees, and job history records without violating constraints.
+
+Test Case ID: TC-S3-DBA-05
+Test Component: HR Demo Data Seeding (S3-DBA-05)
+Test Description: Verify that HR demo records are populated across department, job, employee, and job history tables with valid foreign keys, 
+unique effective dates, and clean view results.
+
+Test Steps:
+-Query the seeded department, job, employee, and job history records in Supabase SQL Editor or DBeaver.
+-Verify every employee references a valid department and job, and no duplicate effective dates exist per employee.
+-Confirm the current job and department view (S3-DBA-01) renders clean, non-null demo rows for HR testing.
+
+Expected Result: HR demo data exists in all required tables, satisfies all constraints, and surfaces cleanly in views and UI lists.
+Actual Result: HR demo dataset verified across tables and views.
+
+Status: PASS ✅
