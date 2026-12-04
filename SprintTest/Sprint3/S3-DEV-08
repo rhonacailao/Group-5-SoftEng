@@ -1,0 +1,20 @@
+Task ID: S3-DEV-08
+Task Name: Restrict job history and salary visibility with the View Job History right
+Assigned Team Member: Reb Emnacin (Developer)
+Sprint / Week: Sprint 3 / Week 6
+
+Objective: Enforce the View Job History permission across both frontend UI components and backend API endpoints so users without that right cannot view employee job timelines or salary figures.
+
+Test Case ID: TC-S3-DEV-08
+Test Component: Job History & Salary Visibility RBAC (S3-DEV-08)
+Test Description: Verify that revoking or omitting the View Job History right hides job timeline and salary data in the UI and strips/blocks job history and salary payloads at the backend API layer.
+
+Test Steps:
+-Log in as a user who has Employee view access without the View Job History right in public.user_permission.
+-Open an employee profile/directory and confirm the job history timeline and salary fields are hidden or masked in the UI.
+-Inspect backend API responses and attempt direct GET requests to job history endpoints with that user's session token, then grant View Job History and verify full visibility returns.
+
+Expected Result: Users lacking View Job History cannot view job history entries or salary values via UI or direct API calls (403 Forbidden / stripped fields), while authorized users see complete timeline and salary details.
+Actual Result: Job history and salary visibility restrictions enforced via the View Job History right across frontend and backend layers.
+
+Status: PASS ✅

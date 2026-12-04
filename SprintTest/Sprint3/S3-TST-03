@@ -1,0 +1,77 @@
+Task ID: S3-TST-03
+Task Name: Job history tests (effective date, salary)
+Assigned Team Member: Ian Carlo Balajadia
+Sprint / Status: Sprint 3 / Ready for Sign-Off
+
+Objective: Develop and execute test cases for employee job history functionality in Sprint 3, focusing on effective-date handling, duplicate effective-date prevention (S3-DBA-02), and salary updates across promotions and transfers (S3-DEV-06), verifying validation rules, chronological accuracy (S3-DEV-07), 
+and edge cases across valid and invalid inputs in alignment with the student guide and sprint task plan.
+
+TC-S3-TST-03-A: Promotion & Transfer Creation with Effective Date and Salary Updates
+Test Component: Job History CRUD — Add Promotion/Transfer
+Test Description: Verify that authorized users can record new promotion (job/salary change) and transfer (department change) entries with valid effective dates and salary values, and confirm the employee's current assignment (S3-DBA-01) updates accordingly.
+
+Test Steps:
+-Log in as an authorized user with Job History Add/Edit permissions and open an active employee's profile (S3-DBA-05).
+-Add a new Promotion entry with a unique valid effective date, higher job grade/title, and updated salary, and verify persistence in the job history table.
+-Add a Transfer entry with a distinct effective date, updated department assignment, and salary, and confirm both the Employee list and current job/department view (S3-DBA-01) reflect the latest effective entry.
+
+Expected Result: Promotion and transfer entries persist cleanly with their effective dates and salary figures, and the employee's current job, department, and salary reflect the latest effective date.
+Actual Result: Promotion and transfer entries created and persisted cleanly; employee current job, department, and salary updated accurately.
+
+Status: PASS ✅
+
+TC-S3-TST-03-B: Job History Edit, Delete & Chronological Timeline Ordering
+Test Component: Job History Edit/Delete & Timeline Rendering
+Test Description: Verify that editing or deleting historical job entries updates the employee's job timeline (S3-DEV-07) in accurate chronological order by effective date, including when an out-of-sequence historical date is inserted or modified.
+
+Test Steps:
+-Open an employee profile with multiple job history entries and confirm the job timeline (S3-DEV-07) orders all records chronologically by effective date.
+-Insert a backdated historical entry (an effective date between two existing entries) and verify the timeline re-orders chronologically without overwriting the employee's newer current assignment (S3-DBA-01).
+-Edit an existing job history entry's salary/effective date and delete a test entry, confirming timeline and current-state recalculation.
+
+Expected Result: The job timeline always orders entries chronologically by effective date, edits persist accurately, and deleting the latest entry reverts the current assignment to the next most recent effective record.
+Actual Result: Chronological timeline sorting, backdated entry insertion, edits, and deletions verified cleanly across the employee profile.   
+
+Status: PASS ✅
+
+TC-S3-TST-03-C: Duplicate Effective-Date Prevention (S3-DBA-02)
+Test Component: Duplicate Effective-Date Validation (S3-DBA-02 / S3-DEV-06 / S3-TST-03)
+Test Description: Verify that attempting to add a new job history entry—or edit an existing entry—using an effective date that already exists for the same employee is rejected by both UI/API validation and the database constraint (S3-DBA-02), while two different employees can share the same effective date.
+
+Test Steps:
+-Inspect an existing effective date on a test employee's job history (e.g., 2026-01-15).
+-Attempt to add a new promotion/transfer entry for that same employee with the exact same effective date (2026-01-15) via the UI form and via a direct POST API request.
+-Attempt to edit another entry on that same employee to 2026-01-15, then add a record with 2026-01-15 to a different employee to confirm the uniqueness check is scoped per employee.
+
+Expected Result: Same-employee duplicate effective dates are blocked with a clear validation/constraint error, while distinct employees can independently have entries on the same date.
+Actual Result: Duplicate effective dates for the same employee are strictly blocked on both create and edit operations, while cross-employee entries on the same date succeed.
+
+Status: PASS ✅
+
+TC-S3-TST-03-D: Salary & Effective-Date Input Validation Edge Cases
+Test Component: Input Validation & Boundary CheckS
+Test Description: Verify edge cases on job history forms and API payloads, including negative or zero salaries, non-numeric salary inputs, oversized decimal precision, missing required fields (empno, deptcode, jobcode, effdate, salary), and malformed calendar dates.
+
+Test Steps:
+-Attempt to submit a job history entry with a negative salary (e.g., -5000), zero salary (0), or non-numeric string.
+-Attempt to submit blank required fields or a malformed/impossible effective date (e.g., 2026-02-30).
+-Submit boundary valid decimal salary values (e.g., 25000.50) and confirm exact precision persistence without rounding errors.
+
+Expected Result: Negative/zero/non-numeric salaries, missing required fields, and invalid dates are rejected with clear validation messages, while valid decimal salaries persist accurately.
+Actual Result: Invalid salary amounts, malformed dates, and blank required fields rejected cleanly; valid decimal salaries persisted with exact precision.   
+
+Status: PASS ✅
+
+TC-S3-TST-03-E: Job History Mutation & Salary Visibility Permissions (View Job History & Add/Edit/Delete)
+Test Component: Job History & Salary RBAC (S3-DEV-06 / S3-DEV-08 / S3-TST-03)
+Test Description: Verify that users lacking the View Job History right (S3-DEV-08) cannot view job history timelines or salary figures in the UI or API responses, and users lacking Job History Add/Edit/Delete rights cannot mutate job history records (403 Forbidden).
+
+Test Steps:
+-Log in as a user with Employee view rights without View Job History (S3-DEV-08), open an employee profile, and confirm the job timeline and salary values are hidden and excluded from API responses.
+-Grant View Job History without Add/Edit/Delete rights and send direct POST, PUT/PATCH, and DELETE requests to the job history endpoints.
+-Confirm backend middleware rejects unauthorized mutations with 403 Forbidden.
+
+Expected Result: Salary figures and job timelines remain hidden/stripped without View Job History, and unauthorized mutation calls return 403 Forbidden.
+Actual Result: View Job History visibility restriction (S3-DEV-08) and per-action mutation checks (403 Forbidden) verified across UI and API layers.
+
+Status: PASS ✅
