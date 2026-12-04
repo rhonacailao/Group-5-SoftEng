@@ -1,6 +1,6 @@
 # Sprint 3 Retrospective Action Items — Sprint 2 Follow-Up
 **Sprint:** Sprint 3 (Weeks 5 - 6)
-**Module:** Module 3 (Customer Management) and Module 4 (Product Management & Price History)
+**Module:** Module 4 (Department & Job Management) and Module 5 (Employee Management & Job History)
 **Source:** Sprint 2 Review and Retrospective (November 23, 2026)  
 
 ## Carry-Over Check
