@@ -1,0 +1,22 @@
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DBA-02
+Task Name: Job history validation (no duplicate effective dates)
+Assigned Team Member: Karla Mae Ibuig (DB Admin)
+Sprint / Week: Sprint 3 / Week 5
+Objective: Enforce database-level validation so an employee cannot have duplicate effective dates for job history entries.
+
+Test Case ID: TC-S3-DBA-02
+Test Component: Job History Duplicate Effective-Date Constraint
+Test Description: Verify that inserting or updating a job history record with a duplicate effective date for the same employee 
+is rejected at the database level while distinct effective dates succeed.
+
+Test Steps:
+-Inspect an existing job history record for a test employee (empno and effective date).
+-Run a test INSERT (or UPDATE) inside a BEGIN; ... ROLLBACK; block using the same employee and duplicate effective date.
+-Run a test INSERT for the same employee with a distinct effective date inside BEGIN; ... ROLLBACK; and verify it succeeds.
+
+Expected Result: Duplicate effective dates for the same employee are rejected with a constraint/validation error, while unique effective dates succeed.
+Actual Result: Duplicate effective-date validation verified in PostgreSQL.
+
+Status: PASS ✅

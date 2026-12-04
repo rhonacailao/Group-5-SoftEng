@@ -1,0 +1,21 @@
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DEV-03
+Task Name: Employee list with search and filter
+Assigned Team Member: Reb Emnacin (Developer)
+Sprint / Week: Sprint 3 / Week 5
+Objective: Build the Employee directory list supporting active employee display (current job and department via S3-DBA-01), search by employee number/name, filtering by department/job/status, and permission enforcement.
+
+Test Case ID: TC-S3-DEV-03
+Test Component: Employee List with Search & Filter
+Test Description: Verify that authorized users can view active employees with their current job and department assignments, search by employee identifier/name, and filter records while soft-deleted employees and unauthorized users are excluded.
+
+Test Steps:
+-Log in as an authorized user and open the Employee directory to confirm active employees load with their current department and job (S3-DBA-01).
+-Enter a known empno or partial employee name into the search input and verify accurate case-insensitive filtering.
+-Apply department/job filters, reset to view all active employees, and confirm an unauthorized user receives 403 Forbidden / access denial.
+
+Expected Result: Employee search and filters narrow down active employee records accurately without exposing soft-deleted records or allowing unauthorized access.
+Actual Result: Employee directory listing, search, filtering, and permission checks implemented and verified successfully.
+
+Status: PASS ✅
