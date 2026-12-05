@@ -1,0 +1,24 @@
+
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DEV-07
+Task Name: Employee profile with job timeline
+Assigned Team Member: Reb Emnacin (Developer)
+Sprint / Week: Sprint 3 / Week 6
+Objective: Build the Employee Profile view displaying employee details alongside a 
+chronological job timeline of historical promotions, transfers, departments, jobs, effective dates, and salaries.
+
+Test Case ID: TC-S3-DEV-07
+Test Component: Employee Profile & Job Timeline (S3-DEV-07)
+Test Description: Verify that opening an employee profile renders accurate employee details and orders all job history entries chronologically by 
+effective date, updating dynamically after promotions or transfers.
+
+Test Steps:
+-Log in as an authorized user with View Job History permissions and open an employee profile with multiple job history entries (from S3-DBA-05).
+-Verify the job timeline displays each promotion/transfer in chronological effective-date order along with job title, department, and salary details.
+-Add or edit a job history entry (S3-DEV-06) and confirm the employee profile's job timeline and current assignment (S3-DBA-01) refresh accurately.
+
+Expected Result: The employee profile renders complete personal/employment details and an accurate, chronologically sorted job timeline reflecting the latest assignment.
+Actual Result: Employee profile view and chronological job timeline implemented and verified successfully.
+
+Status: PASS ✅

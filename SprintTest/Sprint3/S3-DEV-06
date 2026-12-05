@@ -1,0 +1,23 @@
+
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DEV-06
+Task Name: Job history: add, edit and delete promotion or transfer (effective date, salary)
+Assigned Team Member: Reb Emnacin (Developer)
+Sprint / Week: Sprint 3 / Week 6
+Objective: Implement CRUD operations for employee job history records (promotions and transfers including department, job, 
+effective date, and salary) while enforcing unique effective dates per employee (S3-DBA-02) and role permissions.
+
+Test Case ID: TC-S3-DEV-06
+Test Component: Job History CRUD — Promotion & Transfer
+Test Description: Verify that authorized users can add, edit, and delete promotion or transfer entries with effective dates and salary values, while duplicate effective dates (S3-DBA-02), invalid salary/date payloads, and unauthorized requests are rejected.
+
+Test Steps:
+-Open an employee's job history section, add a new promotion or transfer entry with a unique effective date, job/department assignment, and valid salary, and verify persistence.
+-Edit an existing job history entry's effective date, job/department, or salary and confirm changes save cleanly.
+-Delete a test job history entry, and attempt to insert a duplicate effective date for the same employee (S3-DBA-02) or mutate records without Job History permissions.
+
+Expected Result: Valid job history add, edit, and delete operations save cleanly and update the employee's current assignment, while duplicate effective dates and unauthorized requests (403 Forbidden) are blocked.
+Actual Result: Job history promotion/transfer CRUD, effective-date/salary validation, and permission enforcement implemented and verified successfully.
+
+Status: PASS ✅
