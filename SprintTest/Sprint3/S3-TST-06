@@ -1,0 +1,77 @@
+Task ID: S3-TST-06
+Task Name: Bug reports and fix verification
+Assigned Team Member: Ian Carlo Balajadia
+Sprint / Status: Sprint 3 / Ready for Sign-Off
+
+Objective: Log, track, and verify bug reports across Sprint 3 Human Resources features, job history workflows, and user interfaces so reported defects are documented with clear reproduction details, 
+systematically resolved, and re-tested without introducing regressions in alignment with the student guide and sprint task plan.
+
+BUG-S3-01	Department & Job CRUD 
+    Verified directory listing, create/edit/delete workflows, duplicate code rejection, 
+    child-record delete protection (S3-DBA-04), and per-action RBAC (403 Forbidden); no open defects found during Sprint 3 verification
+BUG-S3-02	Employee Management & Separation Date
+    Verified employee search/filter, create/edit forms, app_user.empno linkage (S3-DBA-03), 
+    soft-delete separation date recording, active view filtering (S3-DBA-01), and restore workflows; no open defects found
+BUG-S3-03 Job History & Timeline 
+    Verified promotion/transfer CRUD with effective dates and salaries, duplicate effective-date rejection per employee, 
+    chronological job timeline ordering, and current job/department resolution; no open defects found
+BUG-S3-04	Salary Visibility & HR Per-Right RBAC
+    Verified View Job History right hides/strips salary and job history details in UI and API responses, 
+    and unauthorized HR mutation requests return 403 Forbidden; no open defects found
+    TC-S3-TST-06-A: Department & Job Defect & Guard Verification
+Test Component: Department & Job Management (S3-DEV-01, S3-DEV-02, S3-DBA-04)
+
+Test Description: Re-verify Department and Job CRUD flows, duplicate/blank field validation, child-record delete protection (23503), 
+and permission checks across merged Sprint 3 builds to confirm zero unresolved defects.
+
+Test Steps:
+-Test Department and Job creation, editing, and unreferenced deletion/restoration in the UI.
+-Attempt duplicate codes and attempt to delete departments/jobs linked to active employees (S3-DBA-04).
+-Verify unauthorized users are blocked in the UI and receive 403 Forbidden on direct API calls.
+
+Expected Result: All Department and Job workflows, validation rules, child-record guards, and permission checks behave as expected with no defects.
+Actual Result: Verified across merged builds (PR #215, PR #216, S3-DBA-04) with zero open defects.
+
+Status: PASS ✅
+
+TC-S3-TST-06-B: Employee Lifecycle, Separation Date & Current Assignment Verification
+Test Component: Employee Management (S3-DEV-03–05, S3-DBA-01, S3-DBA-03)
+Test Description: Re-verify Employee directory search/filtering, create/edit forms, app_user.empno linkage, soft-delete separation date recording, and restoration without regressions.
+
+Test Steps:
+-Search and filter active employees by empno, name, department, and job.
+-Create and edit a test employee record, then trigger soft delete / separation and confirm a separation date is recorded and the employee leaves active lists (S3-DBA-01).
+-Restore the soft-deleted employee and verify active status and list visibility return cleanly.
+
+Expected Result: Employee create/edit, search/filter, separation date tracking, active view filtering, and restore workflows succeed with zero defects.
+Actual Result: Verified across merged builds (PR #217, PR #218, PR #224) with zero open defects.
+
+Status: PASS ✅
+
+TC-S3-TST-06-C: Job History Effective Dates, Salary Precision & Timeline Verification
+Test Component: Job History & Employee Profile (S3-DEV-06, S3-DEV-07, S3-DBA-02)
+Test Description: Re-verify promotion/transfer creation, editing, and deletion with effective dates and salaries, duplicate effective-date rejection (S3-DBA-02), and chronological job timeline ordering (S3-DEV-07).
+
+Test Steps:
+-Add a promotion or transfer with a unique effective date and salary on an employee profile, and confirm the job timeline orders entries chronologically.
+-Attempt to add or edit an entry using a duplicate effective date for the same employee (S3-DBA-02) and confirm rejection.
+-Edit or delete a test job history entry and confirm the employee's current job/department and timeline update cleanly.
+
+Expected Result: Job history CRUD, chronological timeline sorting, and duplicate effective-date prevention work accurately with no defects.
+Actual Result: Verified across merged builds (PR #225, PR #226, S3-DBA-02) with zero open defects.
+
+Status: PASS ✅
+
+TC-S3-TST-06-D: Salary Visibility (View Job History), Per-Right RBAC & Regression Check
+Test Component: HR Security, Salary Visibility & Sprints 1–2 Regression (S3-DEV-08, S3-TST-04, S3-TST-05)
+Test Description: Re-verify that users without View Job History cannot view salary or job history data, unauthorized HR API calls return 403 Forbidden, and Sprint 1–2 workflows remain unaffected.
+
+Test Steps:
+-Log in with an account lacking View Job History and confirm salary figures and job timelines are hidden/stripped.
+-Attempt direct unauthorized HR mutation requests and confirm 403 Forbidden responses.
+-Spot-check Sprint 1 authentication/user management and Sprint 2 customer/product/price history flows to confirm no regressions.
+
+Expected Result: Salary visibility restrictions, 403 Forbidden enforcement, and Sprint 1–2 functionality remain intact with zero regressions.
+Actual Result: Verified across merged Sprint 3 builds (PR #227) and Sprints 1–2 baseline workflows with zero open defects.
+
+Status: PASS ✅
