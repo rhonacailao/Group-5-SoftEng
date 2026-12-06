@@ -1,4 +1,4 @@
-# Sprint 1 Review and Retrospective
+# Sprint 2 Review and Retrospective
 
 **Project:** HOPE, Inc. ERP
 **Sprint:** 2 of 4 (Weeks 3-4)
