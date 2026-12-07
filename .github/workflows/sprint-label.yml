@@ -1,0 +1,57 @@
+name: Auto Label Sprint by PR Date
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label-sprint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign Sprint Label
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const createdAt = new Date(context.payload.pull_request.created_at);
+
+            const sprints = [
+              {
+                label: 'Sprint 1',
+                start: new Date('2026-09-21T00:00:00+08:00'),
+                end: new Date('2026-11-09T23:59:59+08:00'),
+              },
+              {
+                label: 'Sprint 2',
+                start: new Date('2026-11-10T00:00:00+08:00'),
+                end: new Date('2026-11-23T23:59:59+08:00'),
+              },
+              {
+                label: 'Sprint 3',
+                start: new Date('2026-11-24T00:00:00+08:00'),
+                end: new Date('2026-12-06T23:59:59+08:00'),
+              },
+              {
+                label: 'Sprint 4',
+                start: new Date('2026-12-07T00:00:00+08:00'),
+                end: new Date('2026-12-11T23:59:59+08:00'),
+              },
+            ];
+
+            const matched = sprints.find(
+              (s) => createdAt >= s.start && createdAt <= s.end
+            );
+
+            if (!matched) {
+              core.info(`PR created at ${createdAt.toISOString()} does not fall in any configured sprint.`);
+              return;
+            }
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              labels: [matched.label],
+            });
