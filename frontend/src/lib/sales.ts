@@ -61,11 +61,45 @@ export type ProductOption = {
   priceDate: string | null;
 };
 
+// One payment against a sale (GET /api/sales/:transNo/payments). orNo is the official receipt number.
+export type ApiPayment = {
+  orNo: string;
+  payDate: string; // YYYY-MM-DD
+  amount: number;
+  transNo: string;
+  stamp?: ApiStamp;
+};
+
+// What the sale is worth, what was paid and what is left. balanceDue is negative when lines were
+// cut after the sale was paid (it is overpaid then).
+export type PaymentSummary = {
+  total: number;
+  amountPaid: number;
+  balanceDue: number;
+  paymentCount: number;
+};
+
+export type PaymentsResponse = {
+  ok: true;
+  sale: ApiSale;
+  payments: ApiPayment[];
+  summary: PaymentSummary;
+};
+
+export type PaymentChange = {
+  ok: true;
+  payment: ApiPayment;
+  sale: ApiSale;
+  summary: PaymentSummary;
+};
+
 // What the server answers to a change of one line
 export type LineChange = { ok: true; line: SaleLine; sale: ApiSale };
 
 export const RIGHTS = {
   add: "SALE_ADD",
+  edit: "SALE_EDIT", // also what records a payment: there is no separate payment right
+
   detailView: "SALE_DETAIL_VIEW",
   detailAdd: "SALE_DETAIL_ADD",
   detailEdit: "SALE_DETAIL_EDIT",
@@ -86,6 +120,18 @@ export function checkQuantity(text: string): string | null {
   const value = text.trim();
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(value) || Number(value) <= 0) {
     return QUANTITY_MESSAGE;
+  }
+  return null;
+}
+
+export const AMOUNT_MESSAGE =
+  "Amount must be more than 0, with up to 2 decimals.";
+
+// Same rule as the server (payment.service.js): up to 8 digits, 2 decimals, more than 0
+export function checkAmount(text: string): string | null {
+  const value = text.trim();
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(value) || Number(value) <= 0) {
+    return AMOUNT_MESSAGE;
   }
   return null;
 }
