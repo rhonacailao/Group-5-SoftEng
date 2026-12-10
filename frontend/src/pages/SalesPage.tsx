@@ -6,6 +6,7 @@ import ErrorBanner from "../components/ErrorBanner";
 import Card from "../components/Card";
 import Badge from "../components/Badge";
 import Stamp from "../components/Stamp";
+import SaleDetailsDialog from "../components/SaleDetailsDialog";
 import SaleDialog, {
   type CustomerOption,
   type SalespersonOption,
@@ -80,6 +81,9 @@ function SalesPage() {
   // The server checks every request again, so hiding a button is only a convenience.
   const [rights, setRights] = useState<string[]>([]);
   const canAdd = rights.includes("SALE_ADD");
+  // Any of the four Sale Detail rights opens the lines; the dialog then offers only what is allowed
+  const canOpen = rights.some((r) => r.startsWith("SALE_DETAIL_"));
+  const [openSale, setOpenSale] = useState<string | null>(null);
 
   const [data, setData] = useState<ListResponse | null>(null);
   const [query, setQuery] = useState("");
@@ -229,7 +233,7 @@ function SalesPage() {
   const rows = data?.sales ?? [];
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const colCount = seesStamps ? 7 : 6;
+  const colCount = 6 + (seesStamps ? 1 : 0) + (canOpen ? 1 : 0);
   const loading = data === null && !listError;
   const loadFailed = listError !== null && data === null;
   const filtering = query.trim() !== "";
@@ -325,6 +329,11 @@ function SalesPage() {
               {seesStamps && (
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Stamp
+                </th>
+              )}
+              {canOpen && (
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  <span className="sr-only">Actions</span>
                 </th>
               )}
             </tr>
@@ -447,6 +456,18 @@ function SalesPage() {
                     <Stamp value={s.stamp} />
                   </td>
                 )}
+                {canOpen && (
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setOpenSale(s.transNo)}
+                      aria-label={`Open details of ${s.transNo}`}
+                      className={actionButton}
+                    >
+                      Details
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -485,6 +506,17 @@ function SalesPage() {
             </button>
           </div>
         </nav>
+      )}
+
+      {openSale && (
+        <SaleDetailsDialog
+          transNo={openSale}
+          rights={rights}
+          seesStamps={seesStamps}
+          isDemo={isDemo}
+          onChanged={reload}
+          onClose={() => setOpenSale(null)}
+        />
       )}
 
       {dialog && (
