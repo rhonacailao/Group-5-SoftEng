@@ -1,0 +1,122 @@
+import { withTransaction } from '../config/db.js';
+import { businessTimeZone } from '../config/business.js';
+import * as sales from '../repositories/sale.repository.js';
+import { addStamps } from './stamp.service.js';
+import { HttpError } from '../utils/httpError.js';
+import { escapeLike, toInt } from '../utils/validators.js';
+
+const CUSTNO_PATTERN = /^C\d{4}$/;
+const EMPNO_PATTERN = /^\d{5}$/;
+const MAX_NUMBER = 999999;
+
+// "2021-02-30" looks like a date but is not one (JavaScript would quietly turn it into 2 March).
+// Writing the date back out and getting the same text proves it is a real calendar day.
+function isRealDate(text) {
+  if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
+}
+
+// Today's date in the company time zone, as YYYY-MM-DD
+const todayText = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: businessTimeZone(), year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date());
+
+const numberText = (n) => `TR${String(n).padStart(6, '0')}`;
+const NUMBERS_USED_UP = () =>
+  new HttpError(409, `No transaction numbers are left (the highest is ${numberText(MAX_NUMBER)}).`, {
+    code: 'NUMBERS_USED_UP',
+  });
+
+// S4-DEV-01: GET /api/sales?search=&page=&pageSize=
+export async function list(query, viewer) {
+  const page = toInt(query.page, 1, 1, 1_000_000);
+  const pageSize = toInt(query.pageSize, 20, 1, 100);
+
+  // Only real strings count, so a search sent twice (a list) is simply ignored
+  const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
+
+  const { sales: rows, total } = await sales.list({
+    search: search ? escapeLike(search) : '',
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+  });
+  const withStamps = await addStamps(rows, 'sales', (s) => s.transNo, viewer);
+  return { sales: withStamps, total, page, pageSize };
+}
+
+// GET /api/sales/next-number : what the New Sale form shows. The number is only given out for real
+// when the sale is saved, so two people looking at the form at once can see the same one.
+export async function nextNumber() {
+  const next = await sales.nextNumber();
+  if (next > MAX_NUMBER) throw NUMBERS_USED_UP();
+  return numberText(next);
+}
+
+// GET /api/sales/customers : the customer drop-down (deleted customers are left out)
+export const customerOptions = () => sales.customerOptions();
+
+// GET /api/sales/salespeople?date=YYYY-MM-DD : the salesperson drop-down for that sales date
+// (today when no date is given): the employees who were working here on that day.
+export async function salespersonOptions(query) {
+  let date = todayText();
+  const raw = query.date;
+  if (raw !== undefined && raw !== '') {
+    if (typeof raw !== 'string' || !isRealDate(raw.trim())) {
+      const message = 'Date must be a real date written YYYY-MM-DD.';
+      throw new HttpError(400, message, { errors: { date: message } });
+    }
+    date = raw.trim();
+  }
+  return sales.salespersonOptions(date);
+}
+
+// Reads the New Sale header. Every field is needed; every wrong field is reported at once.
+function readHeader(body) {
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const errors = {};
+  const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+  const salesDate = text(input.salesDate);
+  if (salesDate === '') errors.salesDate = 'Sales date is required.';
+  else if (!isRealDate(salesDate)) errors.salesDate = 'Sales date is not a valid date.';
+  else if (salesDate > todayText()) errors.salesDate = 'Sales date cannot be in the future.';
+
+  const custNo = text(input.custNo).toUpperCase();
+  if (custNo === '') errors.custNo = 'Customer is required.';
+  else if (!CUSTNO_PATTERN.test(custNo)) errors.custNo = 'Choose a customer from the list.';
+
+  const empNo = text(input.empNo);
+  if (empNo === '') errors.empNo = 'Salesperson is required.';
+  else if (!EMPNO_PATTERN.test(empNo)) errors.empNo = 'Choose a salesperson from the list.';
+
+  if (Object.keys(errors).length > 0) throw new HttpError(400, 'Please check the form.', { errors });
+  return { salesDate, custNo, empNo };
+}
+
+function fieldError(field, message) {
+  return new HttpError(400, message, { errors: { [field]: message } });
+}
+
+// POST /api/sales : saves the header only (the lines come next). The number is chosen by the
+// server, never by the form.
+export async function create(actor, body) {
+  const header = readHeader(body);
+  return withTransaction(actor.email, async (db) => {
+    const customer = await sales.findCustomer(db, header.custNo);
+    if (!customer) throw fieldError('custNo', 'That customer does not exist.');
+    if (customer.deleted) {
+      throw fieldError('custNo', `${customer.custName} (${customer.custNo}) is deleted and cannot take a new sale.`);
+    }
+    const person = await sales.findSalesperson(db, header.empNo, header.salesDate);
+    if (!person) throw fieldError('empNo', 'That salesperson does not exist.');
+    if (!person.employed) {
+      throw fieldError('empNo', `${person.name} was not employed on ${header.salesDate}.`);
+    }
+
+    await sales.lockNumbers(db);
+    const next = await sales.nextNumber(db);
+    if (next > MAX_NUMBER) throw NUMBERS_USED_UP();
+    return sales.insert(db, { transNo: numberText(next), ...header });
+  });
+}
