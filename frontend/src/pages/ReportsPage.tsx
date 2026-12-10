@@ -6,6 +6,7 @@ import {
   listReports,
   runReport,
   type Report,
+  type ReportColumn,
   type ReportCode,
   type ReportListItem,
   type ReportRow,
@@ -18,11 +19,22 @@ import {
 
 const money = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 
-function cell(value: ReportRow[string], type: "text" | "date" | "money") {
+function cell(value: ReportRow[string], type: ReportColumn["type"]) {
   if (value === null || value === undefined || value === "") return "";
   if (type === "money" && typeof value === "number") return money.format(value);
   return String(value);
 }
+
+// S4-DEV-05: the three Top reports need a date range and a Top N. They start on January 1 of this year
+// up to today, Top 10, so the first look already shows something.
+const TOP_REPORTS: ReportCode[] = ["top-customers", "top-products", "top-sales"];
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const topDefaults = (): Record<string, string> => ({
+  start: `${new Date().getFullYear()}-01-01`,
+  end: isoDay(new Date()),
+  topN: "10",
+});
 
 const input =
   "rounded-md border border-light-grey bg-white px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-fire-light";
@@ -40,6 +52,7 @@ export default function ReportsPage() {
       .then((res) => {
         setAvailable(res.reports);
         setSelected(res.reports[0]?.code ?? null);
+        if (res.reports[0] && TOP_REPORTS.includes(res.reports[0].code)) setFilters(topDefaults());
       })
       .catch((err) => setListError(describeError(err)));
   }, []);
@@ -52,6 +65,8 @@ export default function ReportsPage() {
       const v = value.trim();
       if (name === "empNo") return v.length === 5;
       if (name === "deptCode" || name === "jobCode") return v.length >= 2;
+      if (name === "start" || name === "end") return /^\d{4}-\d{2}-\d{2}$/.test(v); // a half-picked date is not sent
+      if (name === "topN") return /^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= 100;
       return v !== "";
     }),
   );
@@ -74,7 +89,7 @@ export default function ReportsPage() {
 
   const pick = (code: ReportCode) => {
     setSelected(code);
-    setFilters({}); // filters belong to one report
+    setFilters(TOP_REPORTS.includes(code) ? topDefaults() : {}); // filters belong to one report
   };
   const setFilter = (key: string, value: string) => setFilters((f) => ({ ...f, [key]: value }));
 
@@ -121,6 +136,22 @@ export default function ReportsPage() {
                 </select>
               </label>
             )}
+            {selected && TOP_REPORTS.includes(selected) && (
+              <>
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  From
+                  <input type="date" className={input} value={filters.start ?? ""} max={filters.end || undefined} onChange={(e) => setFilter("start", e.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  To
+                  <input type="date" className={input} value={filters.end ?? ""} min={filters.start || undefined} onChange={(e) => setFilter("end", e.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  Top N (1 to 100)
+                  <input type="number" min={1} max={100} className={`${input} w-28`} value={filters.topN ?? ""} onChange={(e) => setFilter("topN", e.target.value)} />
+                </label>
+              </>
+            )}
             {selected === "employee-job-history" && (
               <>
                 <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -157,6 +188,11 @@ export default function ReportsPage() {
                 <p className="text-sm">
                   Generated {new Date(report.generatedAt).toLocaleString()} · {report.total} row{report.total === 1 ? "" : "s"}
                 </p>
+                {report.filters.start && (
+                  <p className="text-sm">
+                    {report.filters.start} to {report.filters.end} · Top {report.filters.topN}
+                  </p>
+                )}
                 {report.truncated && (
                   <p className="text-sm font-semibold">Only the first {report.total} rows are shown. Narrow the filters.</p>
                 )}
@@ -169,7 +205,7 @@ export default function ReportsPage() {
                     <thead>
                       <tr>
                         {report.columns.map((c) => (
-                          <th key={c.key} scope="col" className={`border-b border-light-grey px-2 py-2 ${c.type === "money" ? "text-right" : ""}`}>
+                          <th key={c.key} scope="col" className={`border-b border-light-grey px-2 py-2 ${c.type === "money" || c.type === "number" ? "text-right" : ""}`}>
                             {c.label}
                           </th>
                         ))}
@@ -179,7 +215,7 @@ export default function ReportsPage() {
                       {report.rows.map((row, i) => (
                         <tr key={i} className="break-inside-avoid border-b border-light-grey/60">
                           {report.columns.map((c) => (
-                            <td key={c.key} className={`px-2 py-1 ${c.type === "money" ? "text-right tabular-nums" : ""}`}>
+                            <td key={c.key} className={`px-2 py-1 ${c.type === "money" || c.type === "number" ? "text-right tabular-nums" : ""}`}>
                               {cell(row[c.key], c.type)}
                             </td>
                           ))}
