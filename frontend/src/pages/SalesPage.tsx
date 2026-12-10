@@ -231,6 +231,7 @@ function SalesPage() {
       const res = await saleApi.create(isDemo, values);
       setForm(null);
       setActionError(null);
+      setTab("active");
       setQuery("");
       setPage(1); // a sale dated today is first; search its number to find an older one
       reload();
@@ -294,8 +295,36 @@ function SalesPage() {
         />
       )}
 
-      {/*----------Toolbar: search, new sale----------*/}
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      {/*----------Toolbar: status tabs, search, new sale----------*/}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        {showTabs ? (
+          <div role="tablist" aria-label="Sale status" className="flex gap-2">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  setPage(1);
+                }}
+                className={`rounded-md px-4 py-1.5 text-sm font-semibold ${
+                  tab === t.id
+                    ? "bg-fire text-white shadow-lg"
+                    : "border border-light-grey bg-white transition-colors duration-200 ease-in-out hover:bg-light-grey"
+                }`}
+              >
+                {t.label}
+                {counts ? ` (${counts[t.id]})` : ""}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+
+        <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="relative">
           <i
             className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-dark-grey"
@@ -324,6 +353,7 @@ function SalesPage() {
             New sale
           </button>
         )}
+        </div>
       </div>
 
       <SalesTable
@@ -339,6 +369,10 @@ function SalesPage() {
         canAdd={canAdd}
         onAdd={openAdd}
         canOpen={canOpen}
+        canDelete={canDelete}
+        onDelete={askDelete}
+        onRestore={restore}
+        busyTransNo={busyTransNo}
         seesStamps={seesStamps}
         onOpen={(s: ApiSale) =>
           setDetails({
@@ -389,6 +423,22 @@ function SalesPage() {
             setForm(null);
           }}
         />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title={`Delete sale ${pendingDelete.transNo}?`}
+          confirmLabel="Delete sale"
+          busyLabel="Deleting..."
+          busy={deleting}
+          error={deleteError}
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        >
+          Sale {pendingDelete.transNo} moves to the Inactive tab. Its lines
+          and payments are kept, but nothing on it can be changed until it is
+          restored. You can restore it later from the Inactive tab.
+        </ConfirmDialog>
       )}
 
       <ToastRegion toasts={toasts} />

@@ -61,6 +61,8 @@ function SaleDetailsDialog({
   const canEdit = rights.includes("SALE_DETAIL_EDIT");
   const canDelete = rights.includes("SALE_DETAIL_DELETE");
   const canRecordPayment = rights.includes("SALE_EDIT");
+  // S4-DEV-07: a soft-deleted sale is read-only until it is restored from the Sales list
+  const deleted = sale?.status === "Inactive";
   const { toasts, notify } = useToasts();
 
   const [sale, setSale] = useState<ApiSale | null>(null);
