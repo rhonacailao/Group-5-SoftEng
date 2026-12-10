@@ -9,6 +9,7 @@ import DashboardPage from "./pages/DashboardPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import ProductsPage from "./pages/ProductsPage";
 import AccountPage from "./pages/AccountPage";
+import SalesPage from "./pages/SalesPage";
 import CustomersPage from "./pages/CustomersPage";
 import HumanResourcesPage from "./pages/HumanResourcesPage";
 import UserManagementPage from "./pages/UserManagementPage";
@@ -33,7 +34,7 @@ function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/products" element={<ProductsPage />} />
-          <Route path="/sales" element={<PlaceholderPage title="Sales" />} />
+          <Route path="/sales" element={<SalesPage />} />
           <Route
             path="/settings"
             element={<PlaceholderPage title="Settings" />}
