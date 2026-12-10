@@ -61,11 +61,11 @@ function SaleDetailsDialog({
   const canEdit = rights.includes("SALE_DETAIL_EDIT");
   const canDelete = rights.includes("SALE_DETAIL_DELETE");
   const canRecordPayment = rights.includes("SALE_EDIT");
-  // S4-DEV-07: a soft-deleted sale is read-only until it is restored from the Sales list
-  const deleted = sale?.status === "Inactive";
   const { toasts, notify } = useToasts();
 
   const [sale, setSale] = useState<ApiSale | null>(null);
+  // S4-DEV-07: a soft-deleted sale is read-only until it is restored from the Sales list
+  const deleted = sale?.status === "Inactive";
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [loadError, setLoadError] = useState<ErrorInfo | null>(null);
@@ -252,13 +252,24 @@ function SaleDetailsDialog({
             />
           )}
 
+          {deleted && (
+            <p
+              role="status"
+              className="rounded-md border border-red-900 bg-red-100 p-3 text-sm text-red-900"
+            >
+              This sale was deleted. Its lines and payments are kept for
+              history, but nothing on it can be changed. Restore it from the
+              Inactive tab on the Sales list to change it again.
+            </p>
+          )}
+
           <SaleLinesTable
             sale={sale}
             lines={lines}
             loadFailed={loadError !== null}
-            canAdd={canAdd}
-            canEdit={canEdit}
-            canDelete={canDelete}
+            canAdd={canAdd && !deleted}
+            canEdit={canEdit && !deleted}
+            canDelete={canDelete && !deleted}
             seesStamps={seesStamps}
             onSaveQuantity={saveQuantity}
             onDelete={(line) => {
@@ -280,7 +291,7 @@ function SaleDetailsDialog({
             </p>
           )}
 
-          {canAdd && sale && (
+          {canAdd && sale && !deleted && (
             <AddLineForm
               ref={addRef}
               products={products}
@@ -295,7 +306,7 @@ function SaleDetailsDialog({
             <SalePayments
               transNo={transNo}
               isDemo={isDemo}
-              canRecord={canRecordPayment}
+              canRecord={canRecordPayment && !deleted}
               seesStamps={seesStamps}
               saleTotal={sale.total}
               onRecorded={notify}
