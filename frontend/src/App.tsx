@@ -10,6 +10,7 @@ import PlaceholderPage from "./pages/PlaceholderPage";
 import ProductsPage from "./pages/ProductsPage";
 import SalesPage from "./pages/SalesPage";
 import AccountPage from "./pages/AccountPage";
+import SalesPage from "./pages/SalesPage";
 import CustomersPage from "./pages/CustomersPage";
 import HumanResourcesPage from "./pages/HumanResourcesPage";
 import UserManagementPage from "./pages/UserManagementPage";
