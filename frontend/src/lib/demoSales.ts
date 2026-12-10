@@ -23,14 +23,15 @@ import {
 
 // Sample sales for the offline demo account (see saleApi.ts). Changes live in this browser tab
 // only and are gone after a refresh. Like the server, removing a line really removes it, and
-// there is no header edit, sale delete or restore.
+// there is no header edit; deleting a sale is a soft delete that can be restored (S4-DEV-07).
 
 export const DEMO_SALE_RIGHTS = [
   "SALE_ADD",
+  "SALE_DELETE",
   "SALE_DETAIL_VIEW", "SALE_DETAIL_ADD", "SALE_DETAIL_EDIT", "SALE_DETAIL_DELETE",
 ];
 
-type Header = SaleValues & { transNo: string };
+type Header = SaleValues & { transNo: string; deleted?: boolean };
 type Line = { transNo: string; prodCode: string; quantity: number };
 
 const CUSTOMERS = [
@@ -140,6 +141,7 @@ const toSale = (h: Header): ApiSale => {
   return {
     transNo: h.transNo,
     salesDate: h.salesDate,
+    status: h.deleted ? "Inactive" : "Active",
     customer: customer ? { ...customer } : null,
     salesperson: person
       ? { empNo: person.code, lastName: person.lastName, firstName: person.firstName }
@@ -174,11 +176,12 @@ const lineChange = (transNo: string, prodCode: string): LineChange => {
 // Newest sales date first
 export function demoList({
   query,
+  status,
   page,
   pageSize,
 }: { query: string } & Omit<SaleListParams, "search">): SaleListResponse {
   const term = query.trim().toLowerCase();
-  const matches = headers
+  const all = headers
     .map(toSale)
     .filter(
       (s) =>
@@ -191,10 +194,20 @@ export function demoList({
         ].some((v) => v.toLowerCase().includes(term)),
     )
     .sort((a, b) => b.salesDate.localeCompare(a.salesDate) || b.transNo.localeCompare(a.transNo));
+  const counts = {
+    active: all.filter((s) => s.status === "Active").length,
+    inactive: all.filter((s) => s.status === "Inactive").length,
+    all: all.length,
+  };
+  const matches =
+    status === "all"
+      ? all
+      : all.filter((s) => s.status === (status === "inactive" ? "Inactive" : "Active"));
   return {
     ok: true,
     sales: matches.slice((page - 1) * pageSize, page * pageSize),
     total: matches.length,
+    counts,
     page,
     pageSize,
   };
