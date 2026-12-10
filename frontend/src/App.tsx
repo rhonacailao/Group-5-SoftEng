@@ -11,6 +11,7 @@ import ProductsPage from "./pages/ProductsPage";
 import AccountPage from "./pages/AccountPage";
 import SalesPage from "./pages/SalesPage";
 import CustomersPage from "./pages/CustomersPage";
+import BalancesPage from "./pages/BalancesPage";
 import ReportsPage from "./pages/ReportsPage";
 import HumanResourcesPage from "./pages/HumanResourcesPage";
 import UserManagementPage from "./pages/UserManagementPage";
@@ -36,6 +37,7 @@ function App() {
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/sales" element={<SalesPage />} />
+          <Route path="/sales/balances" element={<BalancesPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route
             path="/settings"
