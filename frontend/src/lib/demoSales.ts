@@ -57,28 +57,78 @@ const customer = (custNo: string) => {
   return c ? { custNo: c.custNo, custName: c.custName } : null;
 };
 
-// [transNo, salesDate, custNo, empNo, lines, total]
-const SEED: [string, string, string, string, number, number][] = [
-  ["TR000001", "2010-06-27", "C0001", "00005", 4, 3284.7],
-  ["TR000002", "2010-07-05", "C0003", "00005", 2, 1581.72],
-  ["TR000003", "2010-07-05", "C0002", "00015", 1, 7.5],
-  ["TR000004", "2010-07-07", "C0004", "00017", 6, 4395.0],
-  ["TR000005", "2010-07-09", "C0005", "00019", 2, 924.99],
-  ["TR000006", "2010-07-07", "C0001", "00005", 1, 1050.0],
-  ["TR000007", "2010-07-07", "C0002", "00015", 1, 57.74],
-  ["TR000008", "2010-07-10", "C0006", "00021", 3, 612.3],
+// [transNo, salesDate, custNo, empNo]
+const SEED: [string, string, string, string][] = [
+  ["TR000001", "2010-06-27", "C0001", "00005"],
+  ["TR000002", "2010-07-05", "C0003", "00005"],
+  ["TR000003", "2010-07-05", "C0002", "00015"],
+  ["TR000004", "2010-07-07", "C0004", "00017"],
+  ["TR000005", "2010-07-09", "C0005", "00019"],
+  ["TR000006", "2010-07-07", "C0001", "00005"],
+  ["TR000007", "2010-07-07", "C0002", "00015"],
+  ["TR000008", "2010-07-10", "C0006", "00021"],
 ];
 
-let sales: DemoSale[] = SEED.map(([transNo, salesDate, custNo, empNo, lineCount, total]) => ({
+// Sample products with a price history: [prodCode, description, unit, [effectiveDate, unitPrice][]]
+const PRODUCTS: [string, string, string, [string, number][]][] = [
+  ["AK0002", "Industrial Widget A", "pc", [["2010-01-01", 120], ["2011-01-01", 135]]],
+  ["AD0001", "Copper Wire 2mm", "mtr", [["2010-01-01", 15.5]]],
+  ["MD0003", "Safety Gloves", "pkg", [["2010-01-01", 7.5], ["2010-07-01", 8.25]]],
+  ["AM0004", "Steel Bracket", "pc", [["2010-03-01", 42.9]]],
+  ["AP0002", "Hydraulic Oil", "ltr", [["2010-01-01", 30]]],
+  ["ZZ0009", "Prototype Valve (new in 2012)", "pc", [["2012-01-01", 500]]],
+];
+
+// Sample lines: [transNo, prodCode, quantity]
+const SEED_LINES: [string, string, number][] = [
+  ["TR000001", "AK0002", 10],
+  ["TR000001", "AD0001", 40],
+  ["TR000001", "MD0003", 12],
+  ["TR000002", "AM0004", 5],
+  ["TR000002", "AP0002", 3],
+  ["TR000003", "MD0003", 1],
+  ["TR000004", "AK0002", 20],
+  ["TR000004", "AM0004", 30],
+  ["TR000006", "AK0002", 4],
+  ["TR000008", "AP0002", 6],
+  ["TR000008", "AD0001", 10],
+];
+
+let lines: Record<string, { prodCode: string; quantity: number }[]> = {};
+for (const [t, prodCode, quantity] of SEED_LINES) (lines[t] ??= []).push({ prodCode, quantity });
+
+const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+// The price in force on a date: the newest one that started on or before it. Never stored with the line.
+function priceOn(prodCode: string, date: string) {
+  const history = PRODUCTS.find((p) => p[0] === prodCode)?.[3] ?? [];
+  const hit = history.filter(([eff]) => eff <= date).sort((a, b) => b[0].localeCompare(a[0]))[0];
+  return hit ? { unitPrice: hit[1], priceDate: hit[0] } : { unitPrice: null, priceDate: null };
+}
+
+const totalsOf = (s: { transNo: string; salesDate: string }) => {
+  const own = lines[s.transNo] ?? [];
+  let total = 0;
+  let unpricedLines = 0;
+  for (const l of own) {
+    const { unitPrice } = priceOn(l.prodCode, s.salesDate);
+    if (unitPrice === null) unpricedLines += 1;
+    else total += l.quantity * unitPrice;
+  }
+  return { lineCount: own.length, total: cents(total), unpricedLines };
+};
+
+let sales: DemoSale[] = SEED.map(([transNo, salesDate, custNo, empNo]) => ({
   transNo,
   code: transNo,
   salesDate,
   customer: customer(custNo),
   salesperson: person(empNo),
-  lineCount,
-  total,
+  lineCount: 0,
+  total: 0,
   unpricedLines: 0,
 }));
+sales = sales.map((s) => ({ ...s, ...totalsOf(s) }));
 
 const today = () => {
   const d = new Date();
@@ -158,4 +208,105 @@ export function demoCreate(input: Values) {
   };
   sales = [sale, ...sales];
   return { ok: true as const, sale };
+}
+
+// ---------- Sale details (lines) ----------
+
+const fail = (status: number, message: string, errors?: Record<string, string>, code?: string) =>
+  new ApiError(message, status, code, errors);
+
+const findSale = (transNo: string) => {
+  const sale = sales.find((s) => s.transNo === transNo.trim().toUpperCase());
+  if (!sale) throw fail(404, "Sale not found");
+  return sale;
+};
+
+const lineOf = (sale: DemoSale, l: { prodCode: string; quantity: number }) => {
+  const p = PRODUCTS.find((x) => x[0] === l.prodCode)!;
+  const { unitPrice, priceDate } = priceOn(l.prodCode, sale.salesDate);
+  return {
+    prodCode: l.prodCode,
+    description: p[1],
+    unit: p[2],
+    quantity: l.quantity,
+    unitPrice,
+    priceDate,
+    lineTotal: unitPrice === null ? null : cents(l.quantity * unitPrice),
+    productDeleted: false,
+  };
+};
+
+const refresh = (sale: DemoSale) => {
+  Object.assign(sale, totalsOf(sale));
+  return { ...sale };
+};
+
+export function demoGetSale(transNo: string) {
+  const sale = findSale(transNo);
+  const own = [...(lines[sale.transNo] ?? [])].sort((a, b) => a.prodCode.localeCompare(b.prodCode));
+  return { ok: true as const, sale: { ...sale }, lines: own.map((l) => lineOf(sale, l)) };
+}
+
+export function demoProducts(transNo: string) {
+  const sale = findSale(transNo);
+  return {
+    ok: true as const,
+    products: PRODUCTS.map(([prodCode, description, unit]) => ({
+      prodCode,
+      description,
+      unit,
+      ...priceOn(prodCode, sale.salesDate),
+    })).sort((a, b) => a.description.localeCompare(b.description)),
+  };
+}
+
+// Same rules as the server: 0.01 to 99999999.99, at most 2 decimals
+function readQuantity(value: unknown): { value: number } | { error: string } {
+  const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  if (text === "") return { error: "Quantity is required." };
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(text)) {
+    return { error: "Quantity must be a number with at most 2 decimals." };
+  }
+  if (Number(text) <= 0) return { error: "Quantity must be more than 0." };
+  return { value: Number(text) };
+}
+
+export function demoAddLine(transNo: string, input: { prodCode: string; quantity: string | number }) {
+  const sale = findSale(transNo);
+  const errors: Record<string, string> = {};
+  const product = PRODUCTS.find((p) => p[0] === input.prodCode);
+  if (!input.prodCode) errors.prodCode = "Product is required.";
+  else if (!product) errors.prodCode = "That product does not exist.";
+  else if (priceOn(product[0], sale.salesDate).unitPrice === null) {
+    errors.prodCode = `${product[1]} (${product[0]}) has no price on ${sale.salesDate}.`;
+  }
+  const qty = readQuantity(input.quantity);
+  if ("error" in qty) errors.quantity = qty.error;
+  if (Object.keys(errors).length > 0) throw fail(400, "Please check the form.", errors);
+  const own = (lines[sale.transNo] ??= []);
+  if (own.some((l) => l.prodCode === input.prodCode)) {
+    const message = `${product![1]} (${input.prodCode}) is already on this sale. Edit its quantity instead.`;
+    throw fail(409, message, { prodCode: message }, "DUPLICATE_LINE");
+  }
+  const line = { prodCode: input.prodCode, quantity: (qty as { value: number }).value };
+  own.push(line);
+  return { ok: true as const, line: lineOf(sale, line), sale: refresh(sale) };
+}
+
+export function demoUpdateLine(transNo: string, prodCode: string, input: { quantity: string | number }) {
+  const sale = findSale(transNo);
+  const line = (lines[sale.transNo] ?? []).find((l) => l.prodCode === prodCode);
+  if (!line) throw fail(404, "Line not found");
+  const qty = readQuantity(input.quantity);
+  if ("error" in qty) throw fail(400, "Please check the form.", { quantity: qty.error });
+  line.quantity = qty.value;
+  return { ok: true as const, line: lineOf(sale, line), sale: refresh(sale) };
+}
+
+export function demoRemoveLine(transNo: string, prodCode: string) {
+  const sale = findSale(transNo);
+  const own = lines[sale.transNo] ?? [];
+  if (!own.some((l) => l.prodCode === prodCode)) throw fail(404, "Line not found");
+  lines = { ...lines, [sale.transNo]: own.filter((l) => l.prodCode !== prodCode) };
+  return { ok: true as const, sale: refresh(sale) };
 }
