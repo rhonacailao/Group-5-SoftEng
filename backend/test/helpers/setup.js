@@ -69,6 +69,14 @@ export async function loadBusinessTables() {
   }
 }
 
+// S4-DEV-05: Karla's sales_totals / sales_line_amounts views and report_top_* functions (S4-DBA-01, S4-DBA-03).
+// Call it after loadBusinessTables().
+export async function loadReportQueries() {
+  for (const file of ['20261210140000_sales_totals.sql', '20261210192600_report_queries.sql']) {
+    await db.exec(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
+  }
+}
+
 // Karla's audit triggers (S1-DBA-06): after this, every insert/update on the business tables
 // writes a row to audit_log with the user from app.username. Call it after loadBusinessTables().
 export async function loadAuditTriggers() {
