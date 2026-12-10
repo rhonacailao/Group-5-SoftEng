@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import { api, errorMessage } from "../lib/api";
 import ErrorBanner from "../components/ErrorBanner";
@@ -197,6 +198,12 @@ function SalesPage() {
         <p className="mt-2 text-dark-grey">
           Sale headers and their product lines.
         </p>
+        <Link
+          to="/sales/balances"
+          className="mt-2 inline-block text-sm font-semibold underline underline-offset-2 hover:no-underline"
+        >
+          View balances
+        </Link>
       </header>
 
       {isDemo && (
