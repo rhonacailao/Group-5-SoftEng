@@ -13,6 +13,7 @@ import departmentRoutes from './routes/department.routes.js';
 import jobRoutes from './routes/job.routes.js';
 import employeeRoutes from './routes/employee.routes.js';
 import saleRoutes from './routes/sale.routes.js';
+import reportRoutes from './routes/report.routes.js';
 import jobHistoryRoutes from './routes/jobhistory.routes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -44,6 +45,7 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/employees/:empNo/job-history', jobHistoryRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/sales', saleRoutes);
+app.use('/api/reports', reportRoutes);
 
 app.use(notFound);     // must stay after all routes
 app.use(errorHandler); // must be the very last one

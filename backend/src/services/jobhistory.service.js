@@ -249,3 +249,31 @@ export async function remove(actor, rawEmpNo, rawRecordId) {
     return forViewer(current, canView);
   });
 }
+
+// S4-DEV-04: the rows of the Employee Job History report. The REPORT_EMPLOYEE_JOB_HISTORY right (checked
+// on the route) opens the report; the salary column is added ONLY for a viewer who also passes the one
+// shared rule, canViewJobHistory (JOB_HISTORY_VIEW or superadmin).
+export async function reportRows(viewer, { empNo, deptCode, jobCode } = {}) {
+  const errors = {};
+  const pick = (raw, pattern, label) => {
+    if (raw === undefined || raw === null || raw === '') return null;
+    const value = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+    if (!pattern.test(value)) { errors[label] = 'Not a valid value.'; return null; }
+    return value;
+  };
+  const filters = {
+    empNo: pick(empNo, EMPNO_PATTERN, 'empNo'),
+    deptCode: pick(deptCode, DEPT_PATTERN, 'deptCode'),
+    jobCode: pick(jobCode, JOB_PATTERN, 'jobCode'),
+  };
+  if (Object.keys(errors).length) throw new HttpError(400, 'Check the filters.', { errors });
+  const withSalary = await canViewJobHistory(viewer);
+  const result = await histories.reportRows({ ...filters, withSalary });
+  // the extra column and the flag are built here so the report files never mention a salary
+  return {
+    ...result,
+    filters,
+    extraColumns: withSalary ? [{ key: 'salary', label: 'Salary', type: 'money' }] : [],
+    extra: { salaryVisible: withSalary },
+  };
+}
