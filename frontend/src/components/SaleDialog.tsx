@@ -9,19 +9,6 @@ import {
 
 type SaleDialogProps = {
   /** Transaction number given by the server when the form opened. Read-only. */
-
-export type SaleValues = { salesDate: string; custNo: string; empNo: string };
-
-export type CustomerOption = { custNo: string; custName: string };
-export type SalespersonOption = {
-  empNo: string;
-  lastName: string;
-  firstName: string;
-  jobDesc: string | null;
-};
-
-type SaleDialogProps = {
-  /** Transaction number shown (read-only) under the title, e.g. "TR000125" */
   transNo: string;
   /** Today as YYYY-MM-DD: the first sales date, and the latest one allowed */
   today: string;
@@ -37,7 +24,6 @@ type SaleDialogProps = {
   /** Messages the server attached to a field (salesDate, custNo, empNo), shown under that field */
   fieldErrors?: Record<string, string>;
   /** Any other message from the server, shown above the buttons */
-  /** Message from the server (e.g. "Customer is required."), shown above the buttons */
   error?: string;
   /** True while the request is running, so the form cannot be sent twice */
   busy?: boolean;
@@ -85,11 +71,6 @@ function Select({
             error ? `${id}-error` : hint ? `${id}-hint` : undefined
           }
           className={`${selectClass} ${error ? "ring-2 ring-red-800" : ""}`}
-          required
-          disabled={disabled}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={selectClass}
         >
           <option value="">{placeholder}</option>
           {children}
@@ -119,7 +100,6 @@ function Select({
  * Sale details dialog that opens once the header is saved. Validation is the server's: its
  * messages show under the field they belong to, and nothing typed is lost.
  */
-/** New sale: the header only (date, customer, salesperson). The lines are added after it is saved. */
 function SaleDialog({
   transNo,
   today,
@@ -160,9 +140,6 @@ function SaleDialog({
         onSubmit={(e) => {
           e.preventDefault();
           if (busy || loadingSalespeople) return;
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
           onSave({ salesDate, custNo, empNo });
         }}
       >
@@ -172,7 +149,6 @@ function SaleDialog({
           </h2>
           <p className="mt-1 text-sm text-dark-grey">
             Step 1 of 2 · Header. Product lines are added next.
-            Transaction no. {transNo}
           </p>
         </header>
 
@@ -211,17 +187,6 @@ function SaleDialog({
             )}
           </div>
 
-          <TextField
-            id="salesDate"
-            type="date"
-            label="Sales date"
-            max={today}
-            value={salesDate}
-            onChange={(e) => {
-              setSalesDate(e.target.value);
-              if (e.target.value) onDateChange(e.target.value);
-            }}
-          />
           <Select
             id="custNo"
             label="Customer"
@@ -257,10 +222,6 @@ function SaleDialog({
             {salespeople.map((p) => (
               <option key={p.empNo} value={p.empNo}>
                 {personName(p)}
-          >
-            {salespeople.map((p) => (
-              <option key={p.empNo} value={p.empNo}>
-                {p.lastName}, {p.firstName}
                 {p.jobDesc ? ` — ${p.jobDesc}` : ""}
               </option>
             ))}
@@ -269,8 +230,6 @@ function SaleDialog({
           <p className="rounded-md bg-light-grey p-3 text-sm text-dark-grey">
             Set by the system on save: <b>Stamp</b> CREATED, your name, date and
             time.
-          <p className="text-sm text-dark-grey">
-            Only people who were working here on the sales date are listed.
           </p>
         </div>
 
@@ -294,7 +253,6 @@ function SaleDialog({
             className="rounded-md bg-fire px-4 py-2 text-white shadow-lg transition-colors duration-200 ease-in-out hover:bg-fire-light disabled:opacity-60"
           >
             Save &amp; add lines
-            Save sale
           </button>
         </footer>
       </form>

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as sales from '../controllers/sale.controller.js';
 import * as lines from '../controllers/saledetail.controller.js';
+import * as pay from '../controllers/payment.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/permission.js';
 
@@ -36,5 +37,11 @@ router.get('/:transNo/products', requirePermission('SALE_DETAIL_ADD'), lines.pro
 router.post('/:transNo/lines', requirePermission('SALE_DETAIL_ADD'), lines.addLine);
 router.patch('/:transNo/lines/:prodCode', requirePermission('SALE_DETAIL_EDIT'), lines.updateLine);
 router.delete('/:transNo/lines/:prodCode', requirePermission('SALE_DETAIL_DELETE'), lines.removeLine);
+
+// S4-DEV-03: payments against a sale. There is no payment right in the rights catalogue, so:
+//   seeing them needs the same rights as opening the sale (any Sale Detail right), and
+//   recording one needs SALE_EDIT ("Edit sale"): it changes what is still owed on the sale.
+router.get('/:transNo/payments', requirePermission(...DETAIL_ACCESS), pay.list);
+router.post('/:transNo/payments', requirePermission('SALE_EDIT'), pay.record);
 
 export default router;
