@@ -19,6 +19,12 @@ type SalesTableProps = {
   onAdd: () => void;
   /** Any Sale Detail right: the Details button opens the lines */
   canOpen: boolean;
+  /** SALE_DELETE: soft-delete an active sale, restore a deleted one (S4-DEV-07) */
+  canDelete: boolean;
+  onDelete: (sale: ApiSale) => void;
+  onRestore: (sale: ApiSale) => void;
+  /** Sale whose delete/restore is running */
+  busyTransNo: string | null;
   seesStamps: boolean;
   onOpen: (sale: ApiSale) => void;
 };
@@ -39,10 +45,15 @@ function SalesTable({
   canAdd,
   onAdd,
   canOpen,
+  canDelete,
+  onDelete,
+  onRestore,
+  busyTransNo,
   seesStamps,
   onOpen,
 }: SalesTableProps) {
-  const colCount = 6 + (seesStamps ? 1 : 0) + (canOpen ? 1 : 0);
+  const showActions = canOpen || canDelete;
+  const colCount = 6 + (seesStamps ? 1 : 0) + (showActions ? 1 : 0);
   const failed = loadError !== null;
   const filtering = search.trim() !== "";
 
@@ -75,7 +86,7 @@ function SalesTable({
                 Stamp
               </th>
             )}
-            {canOpen && (
+            {showActions && (
               <th scope="col" className={th}>
                 <span className="sr-only">Actions</span>
               </th>
@@ -163,13 +174,21 @@ function SalesTable({
             </tr>
           )}
 
-          {rows.map((s) => (
+          {rows.map((s) => {
+            const deleted = s.status === "Inactive";
+            return (
             <tr
               key={s.transNo}
-              className="border-t border-light-grey align-top"
+              // Shaded row: a soft-deleted sale
+              className={`border-t border-light-grey align-top ${deleted ? "bg-cream" : ""}`}
             >
               <th scope="row" className="px-4 py-3 font-semibold">
                 {s.transNo}
+                {deleted && (
+                  <span className="ml-2">
+                    <Badge variant="danger">Deleted</Badge>
+                  </span>
+                )}
               </th>
               <td className="whitespace-nowrap px-4 py-3">{s.salesDate}</td>
               <td className="px-4 py-3">
@@ -201,20 +220,50 @@ function SalesTable({
                   <Stamp value={s.stamp} />
                 </td>
               )}
-              {canOpen && (
+              {showActions && (
                 <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(s)}
-                    aria-label={`Open details of ${s.transNo}`}
-                    className={actionButton}
-                  >
-                    Details
-                  </button>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {canOpen && (
+                      <button
+                        type="button"
+                        onClick={() => onOpen(s)}
+                        aria-label={`Open details of ${s.transNo}`}
+                        className={actionButton}
+                      >
+                        Details
+                      </button>
+                    )}
+                    {deleted ? (
+                      canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => onRestore(s)}
+                          disabled={busyTransNo === s.transNo}
+                          aria-label={`Restore ${s.transNo}`}
+                          className={actionButton}
+                        >
+                          Restore
+                        </button>
+                      )
+                    ) : (
+                      canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => onDelete(s)}
+                          disabled={busyTransNo === s.transNo}
+                          aria-label={`Delete ${s.transNo}`}
+                          className={actionButton}
+                        >
+                          Delete
+                        </button>
+                      )
+                    )}
+                  </div>
                 </td>
               )}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </Card>

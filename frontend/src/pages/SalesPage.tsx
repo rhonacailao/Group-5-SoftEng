@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import { api, errorMessage } from "../lib/api";
 import ErrorBanner from "../components/ErrorBanner";
+import ConfirmDialog from "../components/ConfirmDialog";
 import SaleDetailsDialog from "../components/SaleDetailsDialog";
 import SaleDialog from "../components/SaleDialog";
 import SalesPagination from "../components/SalesPagination";
@@ -25,6 +26,7 @@ import {
   type ApiSale,
   type CustomerOption,
   type SaleListResponse,
+  type SaleTab,
   type SalespersonOption,
   type SaleValues,
 } from "../lib/sales";
@@ -54,11 +56,13 @@ function SalesPage() {
   // The server checks every request again, so hiding a button is only a convenience.
   const [rights, setRights] = useState<string[]>([]);
   const canAdd = rights.includes(RIGHTS.add);
+  const canDelete = rights.includes(RIGHTS.delete); // Delete right = delete AND restore (S4-DEV-07)
   // Any of the four Sale Detail rights opens the lines; the dialog then offers only what is allowed
   const canOpen = rights.some((r) => r.startsWith("SALE_DETAIL_"));
   const [details, setDetails] = useState<DetailsState>(null);
 
   const [data, setData] = useState<SaleListResponse | null>(null);
+  const [tab, setTab] = useState<SaleTab>("active");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
@@ -77,6 +81,11 @@ function SalesPage() {
   const [opening, setOpening] = useState(false);
   const [loadingPeople, setLoadingPeople] = useState(false);
   const peopleRequest = useRef(0); // only the newest salesperson request may update the list
+  // Confirm-delete state: the sale waiting for a yes, and what the server said when asked
+  const [pendingDelete, setPendingDelete] = useState<ApiSale | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<ErrorInfo | null>(null);
+  const [busyTransNo, setBusyTransNo] = useState<string | null>(null); // sale whose delete/restore is running
 
   // Rights, once
   useEffect(() => {
@@ -95,7 +104,7 @@ function SalesPage() {
     const timer = setTimeout(
       () => {
         saleApi
-          .list(isDemo, { search: query, page, pageSize: SALES_PAGE_SIZE })
+          .list(isDemo, { search: query, status: tab, page, pageSize: SALES_PAGE_SIZE })
           .then((res) => {
             if (stale) return;
             setData(res);
@@ -111,9 +120,64 @@ function SalesPage() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [isDemo, query, page, reloadKey]);
+  }, [isDemo, tab, query, page, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  // Users with the Delete right can open the Inactive and All tabs; everyone else sees Active only.
+  const showTabs = canDelete;
+  const counts = data?.counts;
+  const tabs: { id: SaleTab; label: string }[] = [
+    { id: "active", label: "Active" },
+    { id: "inactive", label: "Inactive" },
+    { id: "all", label: "All" },
+  ];
+
+  // ---------- soft delete and restore (S4-DEV-07) ----------
+  // DELETE /api/sales/:transNo and PATCH /api/sales/:transNo/restore (both need SALE_DELETE).
+  // After a row leaves the current tab, step back a page if that was the last row on it.
+  const refreshAfterRowChange = () => {
+    if (data && data.sales.length === 1 && page > 1 && tab !== "all") setPage(page - 1);
+    else reload();
+  };
+
+  const askDelete = (s: ApiSale) => {
+    setDeleteError(null);
+    setActionError(null);
+    setPendingDelete(s);
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete || deleting) return;
+    const s = pendingDelete;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await saleApi.removeSale(isDemo, s.transNo);
+      setPendingDelete(null);
+      refreshAfterRowChange();
+    } catch (err) {
+      setDeleteError(describeError(err));
+      reload(); // someone else may have changed it: show what is really there
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // Restore needs no confirmation: it undoes a delete and nothing is lost
+  const restore = async (s: ApiSale) => {
+    setBusyTransNo(s.transNo);
+    setActionError(null);
+    try {
+      await saleApi.restoreSale(isDemo, s.transNo);
+      refreshAfterRowChange();
+    } catch (err) {
+      setActionError(describeError(err));
+      reload();
+    } finally {
+      setBusyTransNo(null);
+    }
+  };
 
   // ---------- New sale (header only) ----------
   // Opening the form asks for the next number and both drop-downs together.
