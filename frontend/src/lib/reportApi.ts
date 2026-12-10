@@ -1,4 +1,6 @@
 import { api } from "./api";
+import { demoReport, isDemo } from "./demoReports";
+import { REPORTS } from "./reportConfig";
 
 // ===========================================================================
 // API calls for the Reports screen (S4-DEV-04). Routes (backend/src/routes/report.routes.js):
@@ -41,10 +43,15 @@ export type Report = {
 export type ReportListItem = { code: ReportCode; title: string; path: string };
 
 export function listReports() {
+  if (isDemo()) {
+    const reports = (Object.keys(REPORTS) as ReportCode[]).map((code) => ({ code, title: REPORTS[code].title, path: "" }));
+    return Promise.resolve({ ok: true as const, reports });
+  }
   return api<{ ok: true; reports: ReportListItem[] }>("/api/reports");
 }
 
 export function runReport(code: ReportCode, filters: Record<string, string> = {}) {
+  if (isDemo()) return Promise.resolve({ ok: true as const, report: demoReport(code, filters) });
   const query = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => value.trim() !== ""),
   ).toString();
