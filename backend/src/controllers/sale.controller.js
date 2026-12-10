@@ -20,3 +20,11 @@ export async function create(req, res) {
   const sale = await saleService.create(req.user, req.body);
   res.status(201).json({ ok: true, sale });
 }
+
+export async function remove(req, res) {
+  res.json({ ok: true, sale: await saleService.remove(req.user, req.params.transNo) });
+}
+
+export async function restore(req, res) {
+  res.json({ ok: true, sale: await saleService.restore(req.user, req.params.transNo) });
+}

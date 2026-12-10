@@ -135,3 +135,57 @@ export async function create(actor, body) {
     return sales.insert(db, { transNo: numberText(next), ...header });
   });
 }
+
+// ---------- S4-DEV-07: soft delete and restore ----------
+
+// "tr000001" or " TR000001 " -> "TR000001". Anything not shaped like a sale number is a plain
+// 404, as if the sale did not exist.
+function parseTransNo(raw) {
+  const value = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (!TRANSNO_PATTERN.test(value)) throw new HttpError(404, 'Sale not found');
+  return value;
+}
+
+// DELETE /api/sales/:transNo
+// A soft delete only sets deleted_at, so nothing is lost and the sale (with its lines and
+// payments) can be restored. The lines belong to the sale, so they do not block the delete the
+// way a customer's sales block the customer: while the sale is Inactive, its lines and payments
+// simply cannot be changed (see saledetail.service.js and payment.service.js).
+export async function remove(actor, rawTransNo) {
+  const transNo = parseTransNo(rawTransNo);
+
+  return withTransaction(actor.email, async (db) => {
+    const current = await sales.findStatus(transNo, db); // locks the sale row
+    if (!current) throw new HttpError(404, 'Sale not found');
+    if (current.status === 'Inactive') {
+      throw new HttpError(409, 'This sale is already deleted.', { code: 'ALREADY_DELETED' });
+    }
+
+    const deleted = await sales.setDeleted(db, transNo, true);
+    await audit.write(
+      { tableName: 'sales', action: 'DELETE', recordKey: transNo, oldValues: { status: 'Active' }, newValues: { status: 'Inactive' }, actor },
+      db,
+    );
+    return deleted;
+  });
+}
+
+// PATCH /api/sales/:transNo/restore : puts a deleted sale back in the Active list
+export async function restore(actor, rawTransNo) {
+  const transNo = parseTransNo(rawTransNo);
+
+  return withTransaction(actor.email, async (db) => {
+    const current = await sales.findStatus(transNo, db); // locks the sale row
+    if (!current) throw new HttpError(404, 'Sale not found');
+    if (current.status === 'Active') {
+      throw new HttpError(409, 'This sale is not deleted.', { code: 'NOT_DELETED' });
+    }
+
+    const restored = await sales.setDeleted(db, transNo, false);
+    await audit.write(
+      { tableName: 'sales', action: 'RESTORE', recordKey: transNo, oldValues: { status: 'Inactive' }, newValues: { status: 'Active' }, actor },
+      db,
+    );
+    return restored;
+  });
+}
