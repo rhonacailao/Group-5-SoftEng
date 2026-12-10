@@ -4,6 +4,8 @@ import type {
   ApiSale,
   CustomerOption,
   LineChange,
+  PaymentChange,
+  PaymentsResponse,
   ProductOption,
   SaleLine,
   SaleListParams,
@@ -27,6 +29,8 @@ import type {
 //   POST   /api/sales/:transNo/lines                 needs SALE_DETAIL_ADD
 //   PATCH  /api/sales/:transNo/lines/:prodCode       needs SALE_DETAIL_EDIT   { quantity }
 //   DELETE /api/sales/:transNo/lines/:prodCode       needs SALE_DETAIL_DELETE (the line is really removed)
+//   GET    /api/sales/:transNo/payments              needs any Sale Detail right
+//   POST   /api/sales/:transNo/payments              needs SALE_EDIT   { payDate, amount }
 //
 // There is no route yet to edit a header, delete or restore a sale, or filter the list by date,
 // customer or salesperson: the sales tables have no status column (see supabase/migrations).
@@ -123,4 +127,18 @@ export const saleApi = {
           `/api/sales/${transNo}/lines/${prodCode}`,
           { method: "DELETE" },
         ),
+
+  payments: (demo: boolean, transNo: string) =>
+    demo
+      ? later<PaymentsResponse>(() => demoStore.demoGetPayments(transNo))
+      : api<PaymentsResponse>(`/api/sales/${transNo}/payments`),
+
+  recordPayment: (
+    demo: boolean,
+    transNo: string,
+    body: { payDate: string; amount: string },
+  ) =>
+    demo
+      ? later<PaymentChange>(() => demoStore.demoRecordPayment(transNo, body))
+      : api<PaymentChange>(`/api/sales/${transNo}/payments`, { body }),
 };
