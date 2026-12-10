@@ -75,3 +75,13 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: var(--color-dark);
   transition: background-color 600000s ease-in-out 0s;
 }
+
+/* S4-DEV-04: Print / Save as PDF on the Reports screen. Only the report (.print-area) is printed;
+   the sidebar, top bar, menu and buttons are hidden. */
+@media print {
+  @page { margin: 12mm; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
+  thead { display: table-header-group; } /* header row repeats on every printed page */
+}

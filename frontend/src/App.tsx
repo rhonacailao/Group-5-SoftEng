@@ -11,6 +11,7 @@ import ProductsPage from "./pages/ProductsPage";
 import AccountPage from "./pages/AccountPage";
 import SalesPage from "./pages/SalesPage";
 import CustomersPage from "./pages/CustomersPage";
+import ReportsPage from "./pages/ReportsPage";
 import HumanResourcesPage from "./pages/HumanResourcesPage";
 import UserManagementPage from "./pages/UserManagementPage";
 import SystemSettingsPage from "./pages/SystemSettingsPage";
@@ -35,6 +36,7 @@ function App() {
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/sales" element={<SalesPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
           <Route
             path="/settings"
             element={<PlaceholderPage title="Settings" />}
