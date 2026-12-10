@@ -101,6 +101,16 @@ const findSale = (transNo: string) => {
   return sale;
 };
 
+// S4-DEV-07: a deleted sale keeps its lines and payments, but nothing on it can change
+const assertSaleActive = (sale: Header, what: string) => {
+  if (sale.deleted)
+    throw new ApiError(
+      `This sale was deleted. Restore it before ${what}.`,
+      409,
+      "SALE_INACTIVE",
+    );
+};
+
 const findLine = (transNo: string, prodCode: string) => {
   const line = lines.find((l) => l.transNo === transNo && l.prodCode === prodCode);
   if (!line) throw new ApiError("Line not found", 404);
@@ -246,6 +256,7 @@ export function demoProducts(transNo: string) {
 
 export function demoAddLine(transNo: string, body: { prodCode: string; quantity: string }) {
   const sale = findSale(transNo);
+  assertSaleActive(sale, "changing its lines");
   const { prodCode } = body;
   if (!prodCode) fail({ prodCode: "Product is required." });
   if (productOn(prodCode, sale.salesDate).unitPrice === null)
@@ -257,14 +268,31 @@ export function demoAddLine(transNo: string, body: { prodCode: string; quantity:
 }
 
 export function demoUpdateLine(transNo: string, prodCode: string, body: { quantity: string }) {
+  assertSaleActive(findSale(transNo), "changing its lines");
   findLine(transNo, prodCode).quantity = readQuantity(body.quantity);
   return lineChange(transNo, prodCode);
 }
 
 export function demoRemoveLine(transNo: string, prodCode: string) {
+  assertSaleActive(findSale(transNo), "changing its lines");
   const line = findLine(transNo, prodCode);
   lines = lines.filter((l) => l !== line);
   return { ok: true as const, sale: toSale(findSale(transNo)) };
+}
+
+// ---------- S4-DEV-07: soft delete and restore ----------
+export function demoRemoveSale(transNo: string) {
+  const sale = findSale(transNo);
+  if (sale.deleted) throw new ApiError("This sale is already deleted.", 409, "ALREADY_DELETED");
+  sale.deleted = true;
+  return { ok: true as const, sale: toSale(sale) };
+}
+
+export function demoRestoreSale(transNo: string) {
+  const sale = findSale(transNo);
+  if (!sale.deleted) throw new ApiError("This sale is not deleted.", 409, "NOT_DELETED");
+  sale.deleted = false;
+  return { ok: true as const, sale: toSale(sale) };
 }
 // ---------- payments ----------
 // [orNo, payDate, amount, transNo]. A sale can be paid in parts; the balance is the total minus them.
@@ -306,6 +334,7 @@ export function demoRecordPayment(
   body: { payDate: string; amount: string },
 ): PaymentChange {
   const sale = findSale(transNo);
+  assertSaleActive(sale, "recording a payment");
   const errors: Record<string, string> = {};
   if (!body.payDate) errors.payDate = "Payment date is required.";
   else if (Number.isNaN(Date.parse(body.payDate))) errors.payDate = "Payment date is not a valid date.";
