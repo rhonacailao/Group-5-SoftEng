@@ -1,0 +1,79 @@
+Task ID: S3-TST-04
+Task Name: Salary visibility and HR per-right permission tests
+Assigned Team Member: Ian Carlo Balajadia
+Sprint / Status: Sprint 3 / Ready for Sign-Off
+Objective: Develop and execute test cases for salary visibility restrictions (View Job History right in S3-DEV-08 / PR #227) and Human Resources per-right permission checks (Add, Edit, Delete across Department, Job, Employee, and Job History modules) during Sprint 3, ensuring sensitive salary and job history data respects assigned rights and UI/server permission enforcement blocks unauthorized actions across all HR workflows in alignment with the student guide and sprint task plan.
+
+TC-S3-TST-04-A: Salary & Job Timeline Visibility Restriction (View Job History Right)
+Test Component: Salary & Job History Visibility RBAC (S3-DEV-08 / PR #227 / S3-TST-04)
+Test Description: Verify that users who have general Employee view access without the View Job History right cannot view employee job history timelines or salary figures in the UI or retrieve them via backend API payloads, while granting View Job History restores visibility.
+
+Test Steps:
+-Configure a test user in public.user_permission with Employee View access but without the View Job History permission.
+-Log in as that test user, open the Employee directory and an individual Employee Profile (S3-DEV-07), and confirm the job history timeline and all salary figures are hidden or masked in the UI.
+-Inspect network/API responses for employee and job history endpoints (GET) to confirm salary and job history records are stripped or rejected (403 Forbidden), then grant View Job History and verify full timeline and salary visibility returns.
+
+Expected Result: Salary values and job history entries are completely hidden in the UI and excluded/blocked at the backend API level when View Job History is unassigned, and become visible immediately once granted.
+Actual Result: Salary and job history visibility restrictions verified across both frontend UI components and backend API responses (S3-DEV-08).
+
+Status: PASS ✅
+
+TC-S3-TST-04-B: Department & Job Per-Action Rights (Add, Edit, Delete)
+Test Component: Department & Job RBAC (S3-DEV-01 / PR #215, S3-DEV-02 / PR #216 / S3-TST-04)
+
+Test Description: Verify that individual Add, Edit, and Delete permissions for Department and Job modules independently control UI button visibility/state and backend mutation routes without cross-granting unpermitted actions.
+
+Test Steps:
+-Grant Department/Job View + Add only in public.user_permission and verify only the Add controls are enabled while Edit and Delete controls are hidden/disabled.
+-Reconfigure the test account with Edit only (no Add/Delete) and confirm only Edit actions succeed while Add and Delete are blocked.
+-Reconfigure the test account with Delete only (no Add/Edit) and confirm only Delete/Archive actions are enabled while Add and Edit are blocked.
+
+Expected Result: Each Department and Job action (Add, Edit, Delete) is strictly isolated to its assigned permission right in public.user_permission.
+Actual Result: Individual Add, Edit, and Delete permissions verified cleanly across Department and Job workflows.
+
+Status: PASS ✅
+
+TC-S3-TST-04-C: Employee Management Per-Action Rights (Add, Edit, Delete / Soft-Delete & Restore)
+Test Component: Employee Management RBAC (S3-DEV-03–05 / PRs #217, #218, #224 / S3-TST-04)
+
+Test Description: Verify that individual Add, Edit, and Delete permissions for Employee Management strictly govern creating employees, editing employee details, and triggering soft-delete/separation or restore workflows.
+
+Test Steps:
+-Grant Employee View + Add only to a test user and confirm creating a new employee succeeds while Edit and Soft Delete/Restore buttons remain hidden or disabled.
+-Grant Employee View + Edit only and confirm editing an employee record succeeds while Add and Soft Delete/Restore actions are blocked.
+-Grant Employee View + Delete only and confirm Soft Delete/Restore succeeds while Add and Edit forms/actions are blocked.
+
+Expected Result: Each Employee action (Add, Edit, Delete) functions exclusively when its matching permission right is granted.
+Actual Result: Granular Employee Add, Edit, and Delete rights verified across Employee list, form, and soft-delete/restore workflows.
+
+Status: PASS ✅
+
+TC-S3-TST-04-D: Job History Mutation Per-Action Rights (Add, Edit, Delete Promotions/Transfers)
+Test Component: Job History Mutation RBAC (S3-DEV-06 / PR #225, S3-DEV-08 / PR #227 / S3-TST-04)
+
+Test Description: Verify that adding, editing, and deleting employee job history entries (promotions/transfers with effective dates and salaries) are independently gated by their respective Job History Add, Edit, and Delete rights.
+
+Test Steps:
+-Grant View Job History + Job History Add only and confirm adding a promotion/transfer succeeds while Edit and Delete controls on job history entries remain hidden or disabled.
+-Grant View Job History + Job History Edit only and confirm editing an existing job history entry succeeds while Add and Delete actions are blocked.
+-Grant View Job History + Job History Delete only and confirm deleting a job history entry succeeds while Add and Edit actions are blocked.
+
+Expected Result: Each Job History mutation (Add, Edit, Delete) is independently enforced without allowing ungranted create, update, or delete operations.
+Actual Result: Individual Job History Add, Edit, and Delete permissions verified cleanly on promotion and transfer workflows.
+
+Status: PASS ✅
+
+TC-S3-TST-04-E: Server-Side API Bypass & Tamper Protection Across All HR Endpoints
+Test Component: Backend HR Authorization Middleware (S3-TST-04)
+
+Test Description: Verify that backend server endpoints strictly reject unauthorized GET (salary/job history) and POST, PUT/PATCH, DELETE (Department, Job, Employee, Job History) requests even if frontend UI controls are bypassed via direct HTTP calls.
+
+Test Steps:
+-Authenticate with a valid user session token that lacks View Job History and lacks Add, Edit, and Delete permissions across HR modules.
+-Send direct HTTP requests (GET job history/salary endpoints, and POST, PUT/PATCH, DELETE requests to Department, Job, Employee, and Job History endpoints) using that session token.
+-Inspect HTTP response codes and database records to confirm all unauthorized requests are rejected without data exposure or state mutation.
+
+Expected Result: Backend middleware rejects every unauthorized HR mutation and restricted salary/job history query with 403 Forbidden (or 401 Unauthorized if unauthenticated), leaving all HR records unchanged.
+Actual Result: Server-side authorization middleware strictly blocked all direct unauthorized HR API calls with 403 Forbidden.
+
+Status: PASS ✅

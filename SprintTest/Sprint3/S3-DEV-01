@@ -1,0 +1,20 @@
+Verified and tested by: Ian Carlo A. Balajadia
+
+Task ID: S3-DEV-01
+Task Name: Department list and CRUD
+Assigned Team Member: Reb Emnacin (Developer)
+Objective: Implement the Department directory listing alongside Create, Read, Update, and Delete (CRUD) workflows with input validation and permission enforcement.
+
+Test Case ID: TC-S3-DEV-01
+Test Component: Department List & CRUD (S3-DEV-01)
+Test Description: Verify that authorized users can view, search, create, edit, and delete/archive Department records while invalid payloads, child-referenced deletions, and unauthorized requests are rejected.  
+
+Test Steps:
+Log in as an authorized user and navigate to the Department Management list to confirm active departments load cleanly.
+Create a new test department with valid attributes, edit its details, and confirm persistence in the database.
+Attempt to submit blank/duplicate department fields, delete a department linked to active employee records (S3-DBA-04), and call mutation endpoints without Department permissions.  
+
+Expected Result: Valid Department listing and CRUD actions succeed cleanly, while invalid inputs, referenced parent deletions, and unauthorized requests (403 Forbidden) are blocked.
+Actual Result: Department list and CRUD workflows implemented and verified across UI and API layers.
+
+Status: PASS ✅

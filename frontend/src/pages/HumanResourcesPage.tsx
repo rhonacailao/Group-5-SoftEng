@@ -61,6 +61,7 @@ const employeeConfig: LookupConfig = {
       key: "sepDate",
       label: "Separation date (optional)",
       type: "date",
+      optional: true,
       hint: "Leave empty while the employee is still with the company.",
     },
   ],
@@ -101,7 +102,7 @@ function HumanResourcesPage() {
   const isDemo = user?.id === DEMO_USER_ID;
 
   const [section, setSection] = useState<SectionId>("employees");
-  // Rights per tile code ("JOB", "DEPARTMENT"), from the Rights dialog through GET /api/menu.
+  // Rights per tab ("EMPLOYEE", "JOB", "DEPARTMENT"), from the Rights dialog through GET /api/menu.
   const [rights, setRights] = useState<Record<string, string[]>>({});
   const [rightsError, setRightsError] = useState<ErrorInfo | null>(null);
 
@@ -109,9 +110,13 @@ function HumanResourcesPage() {
   useEffect(() => {
     const load: Promise<Record<string, string[]>> = isDemo
       ? Promise.resolve(DEMO_HR_RIGHTS)
-      : api<MenuResponse>("/api/menu").then((menu) =>
-          Object.fromEntries(menu.tiles.map((t) => [t.code, t.rights])),
-        );
+      : api<MenuResponse>("/api/menu").then((menu) => {
+          // The menu has ONE Human Resources tile holding all 13 rights (EMPLOYEE_ADD, JOB_EDIT ...).
+          // Every tab checks its own prefix inside that list, so each tab gets the same list.
+          const hr =
+            menu.tiles.find((t) => t.code === "HUMAN_RESOURCES")?.rights ?? [];
+          return { EMPLOYEE: hr, JOB: hr, DEPARTMENT: hr };
+        });
     load.then(setRights).catch((err) => setRightsError(describeError(err)));
   }, [isDemo]);
 

@@ -1,0 +1,83 @@
+Task ID: S3-TST-01
+Task Name: Test cases: department and job
+Assigned Team Member: Ian Carlo Balajadia
+Sprint / Status: Sprint 3 / Backlog
+Objective: Develop and execute test cases for the Department and Job management 
+functionality in Sprint 3, verifying listing, create/edit/delete workflows, validation rules, and 
+role-based access controls across happy paths, edge cases, and permission scenarios in alignment with the student guide and sprint task plan.
+
+TC-S3-TST-01-A: Department & Job Directory Listing & Search
+Test Description: Verify that authorized users can load the Department and Job directories, view active department and job records accurately, and filter/search without exposing soft-deleted entries.
+
+Test Steps:
+-Log in as an authorized user with Department and Job view permissions and open both modules.
+-Confirm active Department records (deptcode, deptname) and Job records (jobcode, jobdesc) render cleanly in their respective tables.
+-Test search/filtering by code and name/description, then reset filters to verify the full active lists restore.
+
+Expected Result: Active Department and Job records display accurately with responsive search/filtering, while soft-deleted records (deleted_at IS NOT NULL) remain excluded from active views.
+Actual Result: Active Department and Job lists load and filter cleanly against seeded HR demo records with soft-deleted entries excluded.
+
+Status: PASS ✅
+
+TC-S3-TST-01-B: Department Create, Edit & Soft-Delete/Restore Workflows
+Test Description: Verify that authorized users can load the Department and Job directories, view active department and job records accurately, and filter/search without exposing soft-deleted entries.
+
+Test Steps:
+
+-Log in as an authorized user with Department and Job view permissions and open both modules.
+-Confirm active Department records (deptcode, deptname) and Job records (jobcode, jobdesc) render cleanly in their respective tables against the HR demo dataset (S3-DBA-05).
+-Test search/filtering by code and name/description, then reset filters to verify the full active lists restore.
+
+Expected Result: Active Department and Job records display accurately with responsive search/filtering, while soft-deleted records (deleted_at IS NOT NULL) remain excluded from active views.
+Actual Result: Active Department and Job lists load and filter cleanly against seeded HR demo records with soft-deleted entries excluded.
+
+Status: PASS ✅
+
+TC-S3-TST-01-B: Department Create, Edit & Soft-Delete/Restore Workflows
+Test Description: Verify happy-path creation, editing, soft deletion, and restoration of Department records.
+
+Test Steps:
+-Open the Create Department form, enter a unique valid department code and department name, and submit.
+-Open the newly created department in the Edit form, update its name, and save changes.
+-Trigger delete/soft-delete on an unreferenced test department and confirm it disappears from the active list (and restores cleanly if soft-delete/restore is supported).
+
+Expected Result: Valid Department creations, edits, and deletions persist accurately in the database and immediately update the UI directory.
+Actual Result: Department creation, edit updates, and unreferenced delete/restore workflows verified cleanly across UI and database.
+
+Status: PASS ✅
+
+TC-S3-TST-01-C: Job Create, Edit & Soft-Delete/Restore Workflows
+Test Description: Verify happy-path creation, editing, and deletion/archiving of Job records.
+
+Test Steps:
+-Open the Create Job form, enter a unique valid job code and job description, and submit.
+-Open an existing Job record in the Edit form, modify its description, and save changes.
+-Trigger delete/soft-delete on an unreferenced test job and confirm it is removed from active job selections.
+
+Status: PASS ✅
+
+TC-S3-TST-01-D: Input Validation Rules & Edge Cases (Duplicates, Blank Fields & Child Guards)
+Test Description: Verify edge cases including empty required fields, oversized strings, duplicate primary keys (deptcode / jobcode), and deletion attempts on departments or jobs referenced by employee/child records.
+
+Test Steps:
+-Attempt to submit blank required fields or strings exceeding schema column length limits on both Department and Job forms.
+-Attempt to create a Department or Job using an already-existing code (deptcode / jobcode) to verify duplicate-key handling.
+-Attempt to delete a Department or Job that is currently referenced by active employee/child records (S3-DBA-04).
+
+Expected Result: Blank inputs, oversized payloads, and duplicate codes are rejected with clear validation errors, and deleting a Department or Job with dependent child records is blocked (23503 foreign-key / child-guard check).
+Actual Result: Duplicate codes and blank inputs are rejected, and deletions on employee-referenced departments/jobs are strictly blocked (23503).
+
+Status: PASS ✅
+
+TC-S3-TST-01-E: Role-Based Access Control & Per-Action Permission Checks (Add, Edit, Delete)
+Test Description: Verify that role-based permissions (View, Add, Edit, Delete) strictly restrict Department and Job operations across both frontend UI controls and backend API endpoints.
+
+Test Steps:
+-Log in as a user lacking Department and Job permissions and verify navigation links/routes are hidden or blocked.
+-Grant individual Add, Edit, and Delete rights in public.user_permission and verify ungranted action buttons remain hidden/disabled.
+-Send direct POST, PUT/PATCH, and DELETE HTTP requests using an unauthorized session token to confirm backend middleware enforcement.
+
+Expected Result: Unauthorized UI routes and direct mutation API calls are rejected with 403 Forbidden (or 401 Unauthorized when unauthenticated), while authorized users execute permitted actions cleanly.
+Actual Result: Frontend controls and backend API routes strictly enforce Department and Job permissions (403 Forbidden returned on unauthorized mutations).
+
+Status: PASS ✅

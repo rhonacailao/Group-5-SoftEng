@@ -1,4 +1,5 @@
 import { ApiError } from "./api";
+import type { ApiStamp } from "./products";
 
 // Sample jobs and departments for the offline demo account (see authStore.ts). The demo has no
 // server session, so HumanResourcesPage reads and writes these in-memory lists instead of calling
@@ -25,7 +26,8 @@ export type DemoLookupRow = {
 export type LookupRow = {
   code: string;
   status: "Active" | "Inactive";
-  stamp: string;
+  /** The server sends { action, user, date }; the offline demo uses one line of text */
+  stamp: ApiStamp | string;
   [field: string]: unknown;
 };
 

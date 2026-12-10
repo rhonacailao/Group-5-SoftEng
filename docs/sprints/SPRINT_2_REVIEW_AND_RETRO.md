@@ -1,4 +1,4 @@
-# Sprint 1 Review and Retrospective
+# Sprint 2 Review and Retrospective
 
 **Project:** HOPE, Inc. ERP
 **Sprint:** 2 of 4 (Weeks 3-4)
@@ -86,7 +86,7 @@ Deliver the core business modules for Sprint 2—Customer Management and Product
 | Permission checks across modules | Done | Role and per-action rights enforced |
 | Deployment on Vercel | Done | Latest Sprint 2 build live and tested on Vercel |
 
-### 2.4 Carryover to Sprint 2
+### 2.4 Carryover to Sprint 3
 
 None. All 30 planned Sprint 2 PRs were merged. The only open item is an action item from the retrospective (see section 4), not unfinished work.
 

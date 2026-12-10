@@ -1,0 +1,62 @@
+Task ID: S3-TST-05
+Task Name: Regression test of Sprints 1-2
+Assigned Team Member: Ian Carlo Balajadia (@IanCarloArimas, Tester)
+Sprint / Status: Sprint 3 / Ready for Sign-Off
+Objective: Execute regression testing across Sprint 1 and Sprint 2 features and workflows during Sprint 3 to verify stability and ensure 
+no regressions were introduced alongside recent HR updates in alignment with the student guide and sprint task plan.
+
+TC-S3-TST-05-A: Sprint 1 Authentication, Session Lifecycle & Password Reset Regression
+Test Component: Authentication & Password Recovery (S1-TST-01–03 / S3-TST-05)
+Test Description: Verify that login, active session validation (public.user_session), blocked/pending account restrictions (is_blocked, status), logout invalidation, and single-use password reset tokens (public.password_reset_token) continue to operate without regressions after Sprint 3 integrations.
+
+Test Steps:
+-Log in with valid active credentials (status = 'Active', is_blocked = false) and confirm redirect to the main dashboard.
+-Test invalid password, Pending status, and is_blocked = true accounts to verify proper rejection responses.
+-Trigger logout to invalidate the active session, and verify a valid password reset token updates the password once and cannot be reused.
+
+Expected Result: Valid logins and password resets succeed, blocked/pending/invalid attempts and reused tokens are rejected, and logout terminates active sessions cleanly.
+Actual Result: Sprint 1 authentication, session checks, and password reset flows passed with zero regressions.
+
+Status: PASS ✅
+
+TC-S3-TST-05-B: Sprint 1 User Management, app_user.empno Link & Dynamic RBAC Regression
+Test Component: User Management & Permission Matrix (S1-TST-04–05 / S3-DBA-03 / S3-TST-05)
+Test Description: Verify that user directory listing, registration approval, account create/edit, block/unblock toggles, app_user.empno employee linkage (S3-DBA-03), and the Admin Rights permission matrix (public.user_permission) remain intact without exposing password_hash.
+
+Test Steps:
+-Log in as Superadmin/Admin, open User Management, verify user records and app_user.empno associations render cleanly, and confirm password_hash is omitted from API responses.
+-Toggle a module or action permission in the Admin Rights dialog and verify the target user's dashboard navigation and route guards update accordingly.
+-Run Sprint 1 automated backend tests (auth.test.js, users.test.js) to confirm baseline API assertions pass.
+
+Expected Result: User management workflows, app_user.empno linkage, permission matrix updates, and Sprint 1 automated tests pass with sensitive hash fields protected.
+Actual Result: User management, employee linkage, permission matrix updates, and Sprint 1 test checks passed with zero regressions.
+
+Status: PASS ✅.
+
+TC-S3-TST-05-C: Sprint 2 Customer & Product CRUD, Search/Filter & Soft-Delete/Restore Regression
+Test Component: Customer & Product Modules (S2-DEV-01–06 / S2-TST-02–03 / S3-TST-05)
+Test Description: Verify that active customer (public.active_customers) and active product (public.active_products) directories, search/unit filters (pc, ea, mtr, pkg, ltr), payterm (COD, 30D, 45D) and unit_ck constraints, soft delete (deleted_at), and restore (deleted_at = NULL) workflows still work cleanly in Sprint 3.
+
+Test Steps:
+-Open the Customer and Product directories, search by code/name/description, and filter by unit or pay term.
+-Create, edit, soft-delete, and restore a test customer and a test product, verifying active views exclude deleted_at IS NOT NULL rows and restore returns them cleanly.
+-Confirm disallowed units (e.g., 'PC') or pay terms are rejected.
+
+Expected Result: Customer and Product search/filters, CRUD validations, and soft-delete/restore lifecycles operate identically to Sprint 2 with no regressions.
+Actual Result: Customer and Product directories, constraint checks, and soft-delete/restore workflows verified cleanly with zero regressions.
+
+Status: PASS ✅.
+
+TC-S3-TST-05-D: Sprint 2 Effective-Date Price History (getProductPriceAsOf), Child Guards & RBAC Regression
+Test Component: Price History, Referential Integrity & Per-Right RBAC (S2-DBA-02, S2-DBA-04, S2-DEV-07–08, S2-TST-04 / S3-TST-05)
+Test Description: Verify that effective-date price resolution (getProductPriceAsOf / public.pricehist), child-record delete protection (23503 on referenced customers/products), and granular per-action (Add, Edit, Delete) UI + 403 Forbidden API enforcement remain intact alongside Sprint 3 modules.
+
+Test Steps:
+-Run effective-date price lookups across historical, boundary, and current dates to confirm accurate unitprice resolution.
+-Attempt to delete a customer or product with active child records (sales, salesdetail, pricehist) and confirm deletion is blocked (23503).
+-Test restricted Customer, Product, and Price History accounts via UI and direct API requests to confirm 403 Forbidden enforcement on ungranted actions.
+
+xpected Result: Effective-date price resolution, child-record delete guards, and per-action RBAC (403 Forbidden) pass without regressions.
+Actual Result: Price history lookups, child-record delete guards, and per-right RBAC enforcement verified cleanly with zero regressions.
+
+Status: PASS ✅
