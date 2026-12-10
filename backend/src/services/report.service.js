@@ -1,5 +1,6 @@
 import * as reports from '../repositories/report.repository.js';
 import * as jobHistory from './jobhistory.service.js';
+import { isRealDate } from './employee.service.js';
 import { HttpError } from '../utils/httpError.js';
 
 // S4-DEV-04: the printable reports, part 1. Each report has its OWN right (REPORTS module), checked on
@@ -12,6 +13,10 @@ export const CATALOGUE = [
   { code: 'active-employees', right: 'REPORT_ACTIVE_EMPLOYEES', title: 'Active Employees' },
   { code: 'all-employees', right: 'REPORT_ALL_EMPLOYEES', title: 'All Employees' },
   { code: 'employee-job-history', right: 'REPORT_EMPLOYEE_JOB_HISTORY', title: 'Employee Job History' },
+  // part 2 (S4-DEV-05): a date range and a Top N
+  { code: 'top-customers', right: 'REPORT_TOP_CUSTOMERS', title: 'Top Customers' },
+  { code: 'top-products', right: 'REPORT_TOP_PRODUCTS', title: 'Top Products' },
+  { code: 'top-sales', right: 'REPORT_TOP_SALES', title: 'Top Sales' },
 ];
 
 const col = (key, label, type = 'text') => ({ key, label, type });
@@ -27,6 +32,56 @@ const COLUMNS = {
     col('jobDesc', 'Job'), col('deptName', 'Department'),
   ],
 };
+
+// S4-DEV-05: the date range and Top N shared by the three Top reports.
+//   start, end : YYYY-MM-DD, both required, both included, start on or before end.
+//   topN       : whole number 1 to 100, 10 when left out.
+export const TOP_N_DEFAULT = 10;
+export const TOP_N_MAX = 100;
+
+function checkRange(query) {
+  const errors = {};
+  const text = (raw) => (typeof raw === 'string' ? raw.trim() : '');
+  const start = text(query.start);
+  const end = text(query.end);
+  if (!start) errors.start = 'Start date is required.';
+  else if (!isRealDate(start)) errors.start = 'Use a real date like 2026-01-31.';
+  if (!end) errors.end = 'End date is required.';
+  else if (!isRealDate(end)) errors.end = 'Use a real date like 2026-01-31.';
+  if (!errors.start && !errors.end && start > end) errors.end = 'End date must be on or after the start date.';
+
+  let topN = TOP_N_DEFAULT;
+  const rawN = query.topN;
+  if (rawN !== undefined && rawN !== '') {
+    if (typeof rawN !== 'string' || !/^\d{1,4}$/.test(rawN.trim()) || Number(rawN) < 1 || Number(rawN) > TOP_N_MAX) {
+      errors.topN = `Top N must be a whole number from 1 to ${TOP_N_MAX}.`;
+    } else topN = Number(rawN);
+  }
+  if (Object.keys(errors).length) throw new HttpError(400, 'Check the filters.', { errors });
+  return { start, end, topN };
+}
+
+async function topReport(code, query, columns, read) {
+  const range = checkRange(query);
+  const items = await read(range);
+  return envelope(entryOf(code), { columns, items, total: items.length, filters: range });
+}
+
+export const topCustomers = (query = {}) => topReport('top-customers', query, [
+  col('rank', 'Rank', 'number'), col('custNo', 'Customer no.'), col('custName', 'Customer'),
+  col('transactionCount', 'Sales', 'number'), col('salesTotal', 'Sales total', 'money'),
+], reports.topCustomers);
+
+export const topProducts = (query = {}) => topReport('top-products', query, [
+  col('rank', 'Rank', 'number'), col('prodCode', 'Product code'), col('description', 'Description'),
+  col('transactionCount', 'Sales', 'number'), col('quantitySold', 'Quantity sold', 'number'),
+  col('salesAmount', 'Sales amount', 'money'),
+], reports.topProducts);
+
+export const topSales = (query = {}) => topReport('top-sales', query, [
+  col('rank', 'Rank', 'number'), col('transNo', 'Transaction'), col('salesDate', 'Date', 'date'),
+  col('custName', 'Customer'), col('employee', 'Salesperson'), col('salesTotal', 'Sales total', 'money'),
+], reports.topSales);
 
 const envelope = (entry, { columns, items, total, filters, truncated, extra }) => ({
   code: entry.code,
