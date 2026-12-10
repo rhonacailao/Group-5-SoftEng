@@ -1,13 +1,17 @@
 import { withTransaction } from '../config/db.js';
 import { businessTimeZone } from '../config/business.js';
 import * as sales from '../repositories/sale.repository.js';
+import * as audit from '../repositories/audit.repository.js';
 import { addStamps } from './stamp.service.js';
 import { HttpError } from '../utils/httpError.js';
 import { escapeLike, toInt } from '../utils/validators.js';
 
 const CUSTNO_PATTERN = /^C\d{4}$/;
 const EMPNO_PATTERN = /^\d{5}$/;
+const TRANSNO_PATTERN = /^TR\d{6}$/;
 const MAX_NUMBER = 999999;
+
+export const STATUSES = ['active', 'inactive', 'all'];
 
 // "2021-02-30" looks like a date but is not one (JavaScript would quietly turn it into 2 March).
 // Writing the date back out and getting the same text proves it is a real calendar day.
@@ -28,7 +32,7 @@ const NUMBERS_USED_UP = () =>
     code: 'NUMBERS_USED_UP',
   });
 
-// S4-DEV-01: GET /api/sales?search=&page=&pageSize=
+// S4-DEV-01: GET /api/sales?search=&status=&page=&pageSize=
 export async function list(query, viewer) {
   const page = toInt(query.page, 1, 1, 1_000_000);
   const pageSize = toInt(query.pageSize, 20, 1, 100);
@@ -36,13 +40,24 @@ export async function list(query, viewer) {
   // Only real strings count, so a search sent twice (a list) is simply ignored
   const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
 
-  const { sales: rows, total } = await sales.list({
+  // Deleted sales stay out of the list unless the screen asks for them (S4-DEV-07)
+  let status = 'active';
+  if (query.status !== undefined && query.status !== '') {
+    status = typeof query.status === 'string' ? query.status.trim().toLowerCase() : '';
+    if (!STATUSES.includes(status)) {
+      const message = `Status must be one of: ${STATUSES.join(', ')}.`;
+      throw new HttpError(400, message, { errors: { status: message } });
+    }
+  }
+
+  const { sales: rows, total, counts } = await sales.list({
     search: search ? escapeLike(search) : '',
+    status,
     limit: pageSize,
     offset: (page - 1) * pageSize,
   });
   const withStamps = await addStamps(rows, 'sales', (s) => s.transNo, viewer);
-  return { sales: withStamps, total, page, pageSize };
+  return { sales: withStamps, total, counts, page, pageSize };
 }
 
 // GET /api/sales/next-number : what the New Sale form shows. The number is only given out for real
