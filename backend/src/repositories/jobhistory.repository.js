@@ -98,3 +98,61 @@ export async function update(db, empNo, jobCode, effDate, changes) {
 export async function remove(db, empNo, jobCode, effDate) {
   await db.query('DELETE FROM jobhistory WHERE empno = $1 AND jobcode = $2 AND effdate = $3', [empNo, jobCode, effDate]);
 }
+
+// S4-DEV-04: the Employee Job History report. One row per job history row of every employee (or of the
+// ones the filters leave), ordered by employee number, then effective date (oldest first, like a CV).
+// endDate = the day before the NEXT change of the same employee; empty for the newest row.
+// salary is selected only when the caller says the viewer may see it (see jobHistoryAccess.js).
+// The report is capped (REPORT_LIMIT + 1 rows are read so the caller can say "more rows exist").
+export const REPORT_LIMIT = 5000;
+
+export async function reportRows({ empNo, deptCode, jobCode, withSalary }, db = pool) {
+  const params = [businessTimeZone()];
+  const where = [];
+  const add = (value) => { params.push(value); return `$${params.length}`; };
+  if (empNo) where.push(`x.empno = ${add(empNo)}`);
+  if (deptCode) where.push(`x.deptcode = ${add(deptCode)}`);
+  if (jobCode) where.push(`x.jobcode = ${add(jobCode)}`);
+  const limitSql = add(REPORT_LIMIT + 1);
+  const { rows } = await db.query(
+    `SELECT x.empno, x.lastname, x.firstname, x.jobcode, x.jobdesc, x.deptcode, x.deptname,
+            to_char(x.effdate, 'YYYY-MM-DD') AS effdate,
+            to_char(x.next_eff - 1, 'YYYY-MM-DD') AS enddate,
+            x.salary,
+            (x.effdate > ${todaySql('$1')}) AS upcoming
+       FROM (
+         SELECT h.empno, e.lastname, e.firstname, h.jobcode, j.jobdesc, h.deptcode, d.deptname,
+                h.effdate, h.salary,
+                lead(h.effdate) OVER (PARTITION BY h.empno ORDER BY h.effdate) AS next_eff
+           FROM jobhistory h
+           JOIN employee e        ON e.empno    = h.empno
+           JOIN job j             ON j.jobcode  = h.jobcode
+           LEFT JOIN department d ON d.deptcode = h.deptcode
+       ) x
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY x.empno, x.effdate
+      LIMIT ${limitSql}`,
+    params,
+  );
+  const truncated = rows.length > REPORT_LIMIT;
+  const items = rows.slice(0, REPORT_LIMIT).map((row) => {
+    const item = {
+      empNo: row.empno,
+      employee: `${(row.lastname ?? '').trim()}, ${(row.firstname ?? '').trim()}`,
+      jobCode: row.jobcode,
+      jobDesc: (row.jobdesc ?? '').trim(),
+      deptCode: row.deptcode ?? null,
+      deptName: row.deptname === null || row.deptname === undefined ? null : row.deptname.trim(),
+      effDate: row.effdate,
+      endDate: row.enddate ?? null,
+      state: row.upcoming ? 'Upcoming' : 'Past', // the newest started row of each employee becomes 'Current' below
+    };
+    if (withSalary) item.salary = row.salary === null ? null : Number(row.salary);
+    return item;
+  });
+  // rows are in employee order, oldest first: the LAST started row of each employee is the current job
+  const lastStarted = new Map();
+  for (const item of items) if (item.state !== 'Upcoming') lastStarted.set(item.empNo, item);
+  for (const item of lastStarted.values()) item.state = 'Current';
+  return { items, truncated };
+}
