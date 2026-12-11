@@ -1,6 +1,16 @@
 // frontend/src/lib/stamp.ts
 import type { ApiStamp } from './products';
-import type { ParsedStamp, StampAction, StampString } from './salesDetail.types';
+
+// The stamp text the demo data uses, e.g. "CREATED system 2026-10-01 9:00 AM".
+// (These types lived in the unrouted salesDetail.types.ts; stamp.ts is their home now.)
+export type StampString = string;
+export type StampAction = 'CREATED' | 'EDITED' | 'DELETED';
+export interface ParsedStamp {
+  action: StampAction;
+  user: string;
+  when: string; // display-ready
+  raw: StampString;
+}
 
 const RE = /^(CREATED|EDITED|DELETED)\s+(\S+)\s+(.+)$/;
 

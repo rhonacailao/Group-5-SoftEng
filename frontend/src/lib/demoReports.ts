@@ -1,7 +1,7 @@
 // Sample data for the offline demo account only. All made up.
 import { useAuthStore } from "../store/authStore";
 import type { Report, ReportCode, ReportColumn, ReportRow } from "./reportApi";
-import type { AuditEntry } from "./auditApi";
+import type { AuditEntry, AuditLogParams, AuditLogResponse } from "./auditLog";
 import { REPORTS } from "./reportConfig";
 
 export const isDemo = () => useAuthStore.getState().user?.id === 0;
@@ -55,17 +55,38 @@ export function demoReport(code: ReportCode, filters: Record<string, string>): R
   };
 }
 
+// Sample audit entries in the same shape the back end sends (lib/auditLog.ts),
+// with the date already formatted the way the server formats it.
 const AUDIT: AuditEntry[] = [
-  { auditId: 1, tableName: "product", action: "ADD", recordKey: "AK0001", actionBy: "admin@demo.test", actionAt: "2026-12-01T01:15:00Z", newValues: { description: "Keyboard", unit: "pc" } },
-  { auditId: 2, tableName: "product", action: "EDIT", recordKey: "AK0001", actionBy: "admin@demo.test", actionAt: "2026-12-03T06:40:00Z", oldValues: { description: "Keyboard", unit: "pc" }, newValues: { description: "Keyboard", unit: "unit" } },
-  { auditId: 3, tableName: "customer", action: "DELETE", recordKey: "C0007", actionBy: "super@demo.test", actionAt: "2026-12-08T09:05:00Z" },
+  { auditId: 1, tableName: "product", action: "ADD", recordKey: "AK0001", actionBy: "admin@demo.test", actorName: "Demo Admin", actionAt: "2026-12-01 9:15 AM", oldValues: null, newValues: { description: "Keyboard", unit: "pc" } },
+  { auditId: 2, tableName: "product", action: "EDIT", recordKey: "AK0001", actionBy: "admin@demo.test", actorName: "Demo Admin", actionAt: "2026-12-03 2:40 PM", oldValues: { description: "Keyboard", unit: "pc" }, newValues: { description: "Keyboard", unit: "unit" } },
+  { auditId: 3, tableName: "customer", action: "DELETE", recordKey: "C0007", actionBy: "super@demo.test", actorName: "Demo Superadmin", actionAt: "2026-12-08 5:05 PM", oldValues: { status: "Active" }, newValues: { status: "Inactive" } },
 ];
 
-export const demoAudit = (f: Record<string, string>) =>
-  AUDIT.filter((e) =>
-    (["actionBy", "action", "tableName", "recordKey"] as const).every(
-      (k) => !f[k] || e[k].toLowerCase() === f[k].trim().toLowerCase(),
-    ) &&
-    (!f.start || e.actionAt.slice(0, 10) >= f.start) &&
-    (!f.end || e.actionAt.slice(0, 10) <= f.end),
-  );
+const AUDIT_ACTIONS: AuditEntry["action"][] = ["ADD", "EDIT", "DELETE", "RESTORE"];
+
+/** The demo stand-in for GET /api/audit-log: same filters, newest first, same paging. */
+export function demoAudit(p: AuditLogParams): AuditLogResponse {
+  const term = p.search.trim().toLowerCase();
+  const matches = AUDIT.filter((e) => {
+    if (term && ![e.tableName, e.recordKey, e.action, e.actionBy, e.actorName].some((v) => v.toLowerCase().includes(term))) return false;
+    if (p.table && e.tableName.toLowerCase() !== p.table.trim().toLowerCase()) return false;
+    if (p.action && e.action.toLowerCase() !== p.action.trim().toLowerCase()) return false;
+    if (p.by && e.actionBy.toLowerCase() !== p.by.trim().toLowerCase()) return false;
+    if (p.recordKey && e.recordKey !== p.recordKey.trim()) return false;
+    const day = e.actionAt.slice(0, 10); // actionAt starts with YYYY-MM-DD
+    if (p.from && day < p.from) return false;
+    if (p.to && day > p.to) return false;
+    return true;
+  }).sort((a, b) => b.auditId - a.auditId);
+
+  return {
+    ok: true,
+    entries: matches.slice((p.page - 1) * p.pageSize, p.page * p.pageSize),
+    total: matches.length,
+    tables: [...new Set(AUDIT.map((e) => e.tableName))].sort(),
+    actions: AUDIT_ACTIONS,
+    page: p.page,
+    pageSize: p.pageSize,
+  };
+}

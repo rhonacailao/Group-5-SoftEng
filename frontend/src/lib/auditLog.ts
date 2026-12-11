@@ -1,8 +1,10 @@
 import { api } from "./api";
+import { demoAudit, isDemo } from "./demoReports";
 
-// S4-DEV-08: types for the audit log viewer. GET /api/audit-log is superadmin only
-// (the back end checks the role on every request); the offline demo account is an
-// admin, so it cannot open this page and there is no demo data here.
+// S4-DEV-08: types and calls for the audit log viewer — the ONE audit contract.
+//   GET /api/audit-log?search=&table=&action=&by=&recordKey=&from=&to=&page=&pageSize=
+// Superadmin only on the server (the offline demo account gets the sample entries
+// from demoReports instead, with the same filters and paging).
 
 export type AuditAction = "ADD" | "EDIT" | "DELETE" | "RESTORE";
 
@@ -26,6 +28,7 @@ export type AuditLogParams = {
   table: string; // "" = every table
   action: string; // "" = every action
   by: string; // exact email / actor, "" = everyone
+  recordKey: string; // exact record key, "" = every record
   from: string; // YYYY-MM-DD or ""
   to: string; // YYYY-MM-DD or ""
   page: number;
@@ -43,6 +46,7 @@ export type AuditLogResponse = {
 };
 
 export async function fetchAuditLog(p: AuditLogParams): Promise<AuditLogResponse> {
+  if (isDemo()) return demoAudit(p);
   const params = new URLSearchParams({
     page: String(p.page),
     pageSize: String(p.pageSize),
@@ -52,23 +56,11 @@ export async function fetchAuditLog(p: AuditLogParams): Promise<AuditLogResponse
     ["table", p.table],
     ["action", p.action],
     ["by", p.by],
+    ["recordKey", p.recordKey],
     ["from", p.from],
     ["to", p.to],
   ] as const) {
     if (value.trim()) params.set(key, value.trim());
   }
   return api<AuditLogResponse>(`/api/audit-log?${params}`);
-}
-
-/** One field of an old/new values object, written the way a person reads it */
-export function displayValue(value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
-}
-
-/** The fields of an audit row's old/new values, in the order they were written */
-export function valueRows(values: Record<string, unknown> | null): [string, string][] {
-  if (!values) return [];
-  return Object.entries(values).map(([field, value]) => [field, displayValue(value)]);
 }

@@ -48,7 +48,7 @@ function toEntry(row) {
   };
 }
 
-export async function list({ search, tableName, action, actionBy, from, to, limit, offset }, db = pool) {
+export async function list({ search, tableName, action, actionBy, recordKey, from, to, limit, offset }, db = pool) {
   const params = [];
   const add = (value) => {
     params.push(value);
@@ -64,6 +64,7 @@ export async function list({ search, tableName, action, actionBy, from, to, limi
   if (tableName) where.push(`lower(a.table_name) = lower(${add(tableName)})`);
   if (action) where.push(`a.action = ${add(action)}`);
   if (actionBy) where.push(`lower(a.action_by) = lower(${add(actionBy)})`);
+  if (recordKey) where.push(`a.record_key = ${add(recordKey)}`); // exact, like report_audit_log()
 
   // Whole days in the company time zone: from the first moment of `from` until the end of `to`.
   // The time zone placeholder is only added when a date filter needs it (an unused parameter

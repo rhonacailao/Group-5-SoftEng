@@ -1,4 +1,4 @@
-import type { AuditEntry } from "../lib/auditApi";
+import type { AuditEntry } from "../lib/auditLog";
 
 const show = (v: unknown) =>
   v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
