@@ -69,6 +69,7 @@ export async function loadBusinessTables() {
     '20261028034011_hopeDB_audit.sql',
     '20261115131700_customer_product_active_views.sql',
     '20261211090000_sales_soft_delete.sql',
+    '20261211110000_job_department_soft_delete.sql',
   ]) {
     await db.exec(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
   }

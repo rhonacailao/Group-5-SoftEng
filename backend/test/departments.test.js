@@ -1,5 +1,6 @@
 import { test, before, after, beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import * as histories from '../src/repositories/jobhistory.repository.js';
 import { startApp, resetDb, loadBusinessTables, loadAuditTriggers, seedUser, client, db } from './helpers/setup.js';
 
 let ctx;
@@ -212,13 +213,66 @@ describe('S3-DEV-01 edit', () => {
 });
 
 describe('S3-DEV-01 delete', () => {
-  test('an unused department is removed for good', async () => {
+  test('an unused department is soft deleted: it moves to Inactive, stays in the table and can be restored', async () => {
     const c = await full();
     await c.post('/api/departments', { deptCode: 'TMP', deptName: 'Temporary' });
     const r = await c.delete('/api/departments/TMP');
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.department.deptCode, 'TMP');
-    assert.equal((await c.get('/api/departments/TMP')).status, 404);
+    assert.equal(r.body.department.status, 'Inactive');
+    assert.equal((await c.get('/api/departments/TMP')).status, 200, 'still there');
+    const active = await c.get('/api/departments?status=active&search=TMP');
+    const inactive = await c.get('/api/departments?status=inactive&search=TMP');
+    assert.deepEqual(active.body.items.map((x) => x.code), []);
+    assert.deepEqual(inactive.body.items.map((x) => x.code), ['TMP']);
+    assert.deepEqual(inactive.body.counts, { active: 0, inactive: 1, all: 1 });
+    const back = await c.patch('/api/departments/TMP/restore');
+    assert.equal(back.status, 200, JSON.stringify(back.body));
+    assert.equal(back.body.department.status, 'Active');
+  });
+
+  test('the screen format: items with code, name and status; code and name are accepted on add and edit', async () => {
+    const c = await full();
+    const made = await c.post('/api/departments', { code: 'ZZ1', name: 'Screen Made' });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.equal(made.body.department.deptCode, 'ZZ1');
+    const edited = await c.patch('/api/departments/ZZ1', { name: 'Screen Edited' });
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    const list = await c.get('/api/departments?status=all&search=ZZ1');
+    assert.equal(list.body.ok, true);
+    assert.deepEqual(list.body.items.map((x) => [x.code, x.name, x.status]), [['ZZ1', 'Screen Edited', 'Active']]);
+    assert.ok(list.body.counts && typeof list.body.counts.all === 'number');
+  });
+
+  test('restore rules: not deleted = 409, unknown = 404, a deleted department cannot be edited, delete twice = 409', async () => {
+    const c = await full();
+    await c.post('/api/departments', { deptCode: 'TMP', deptName: 'Temporary' });
+    const notDeleted = await c.patch('/api/departments/TMP/restore');
+    assert.equal(notDeleted.status, 409);
+    assert.equal(notDeleted.body.code, 'NOT_DELETED');
+    assert.equal((await c.patch('/api/departments/ZZZ/restore')).status, 404);
+    await c.delete('/api/departments/TMP');
+    assert.equal((await c.delete('/api/departments/TMP')).status, 409);
+    const edit = await c.patch('/api/departments/TMP', { deptName: 'Changed' });
+    assert.equal(edit.status, 409);
+    assert.equal(edit.body.code, 'DELETED');
+  });
+
+  test('job history can no longer pick a deleted department; restoring brings it back', async () => {
+    const c = await full();
+    await c.post('/api/departments', { deptCode: 'TMP', deptName: 'Temporary' });
+    assert.equal(await histories.departmentExists(db, 'TMP'), true);
+    await c.delete('/api/departments/TMP');
+    assert.equal(await histories.departmentExists(db, 'TMP'), false);
+    await c.patch('/api/departments/TMP/restore');
+    assert.equal(await histories.departmentExists(db, 'TMP'), true);
+  });
+
+  test('a bad status in the list is a 400; the default is active', async () => {
+    const c = await full();
+    assert.equal((await c.get('/api/departments?status=bogus')).status, 400);
+    const def = await c.get('/api/departments');
+    assert.equal(def.body.items.length, def.body.counts.active > 20 ? 20 : def.body.counts.active);
   });
 
   test('a department used by job history is refused (409) and stays', async () => {
@@ -237,13 +291,13 @@ describe('S3-DEV-01 delete', () => {
     assert.equal((await c.delete('/api/departments/BR1')).status, 200);
   });
 
-  test('404 for unknown or odd codes; deleting twice is 404 the second time', async () => {
+  test('404 for unknown or odd codes; odd codes are 404', async () => {
     const c = await full();
     assert.equal((await c.delete('/api/departments/ZZZ')).status, 404);
     assert.equal((await c.delete('/api/departments/a%20b')).status, 404);
     await c.post('/api/departments', { deptCode: 'TMP', deptName: 'Temporary' });
     assert.equal((await c.delete('/api/departments/TMP')).status, 200);
-    assert.equal((await c.delete('/api/departments/TMP')).status, 404);
+
   });
 });
 
@@ -275,13 +329,13 @@ describe('S3-DEV-01 audit log and stamp', () => {
     [code],
   );
 
-  test('add, edit and delete each leave one audit row with the user who did it', async () => {
+  test('add, edit and delete are each in the audit log with the user who did it', async () => {
     const { c } = await userWith('hr@x.co', 'DEPARTMENT_ADD', 'DEPARTMENT_EDIT', 'DEPARTMENT_DELETE');
     await c.post('/api/departments', { deptCode: 'AUD', deptName: 'Audit Me' });
     await c.patch('/api/departments/AUD', { deptName: 'Audited' });
     await c.delete('/api/departments/AUD');
     const rows = await trail('AUD');
-    assert.deepEqual(rows.map((r) => r.action), ['ADD', 'EDIT', 'DELETE']);
+    assert.deepEqual(rows.map((r) => r.action), ['ADD', 'EDIT', 'EDIT', 'DELETE']); // the delete also updates deleted_at, which the trigger logs as EDIT
     for (const r of rows) assert.equal(r.action_by, 'hr@x.co');
   });
 
