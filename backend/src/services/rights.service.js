@@ -5,7 +5,18 @@ import { inDisplayOrder } from '../utils/rightsOrder.js';
 import { loadTarget, loadTargetLocked, assertCanManage } from './userAccess.js';
 import { HttpError } from '../utils/httpError.js';
 
-const MAX_CODES = 200; // far more than the 36 that exist; just stops silly requests
+const MAX_CODES = 200; // far more than the 38 that exist; just stops silly requests
+
+// Customer and Product are read-only for a plain "user" account: the only right they can hold in those
+// two modules is View. Add / Edit / Delete (and the price rights) are for Admins. The dialog does not
+// offer these to a user, and a save that contains one is refused.
+export const USER_BLOCKED_RIGHTS = new Set([
+  'CUSTOMER_ADD', 'CUSTOMER_EDIT', 'CUSTOMER_DELETE',
+  'PRODUCT_ADD', 'PRODUCT_EDIT', 'PRODUCT_DELETE',
+  'PRICE_ADD', 'PRICE_EDIT', 'PRICE_DELETE',
+]);
+const offeredTo = (target, catalogue) =>
+  target.role === 'user' ? catalogue.filter((row) => !USER_BLOCKED_RIGHTS.has(row.rightCode)) : catalogue;
 
 function buildDialog(catalogue, held) {
   const modules = [];
@@ -48,7 +59,7 @@ export async function getUserRights(actor, id) {
   assertCanManage(actor, target);
   assertAssignable(target);
   const held = new Set(await rightsRepo.listGrantedCodes(target.id));
-  return { user: { id: target.id, firstName: target.firstName, lastName: target.lastName, role: target.role }, modules: buildDialog(inDisplayOrder(await rightsRepo.listCatalogue()), held) };
+  return { user: { id: target.id, firstName: target.firstName, lastName: target.lastName, role: target.role }, modules: buildDialog(offeredTo(target, inDisplayOrder(await rightsRepo.listCatalogue())), held) };
 }
 
 // S1-DEV-07: the dialog's Save button. `codes` is the COMPLETE list of rights the user
@@ -73,6 +84,14 @@ export async function setUserRights(actor, id, codes) {
       throw new HttpError(400, `Unknown right: ${unknown.slice(0, 5).join(', ')}`, { errors: { rights: 'Contains a right that does not exist.' } });
     }
 
+    const notAllowed = target.role === 'user' ? [...wanted].filter((code) => USER_BLOCKED_RIGHTS.has(code)) : [];
+    if (notAllowed.length > 0) {
+      const message = 'A user can only have View on Customer and Product. Add, Edit and Delete are for Admins.';
+      throw new HttpError(400, message, { errors: { rights: message } });
+    }
+
+    // The loop below walks the WHOLE catalogue, so an old Add / Edit / Delete a user still holds from
+    // before this rule is taken away the next time their rights are saved.
     const current = await rightsRepo.listForUser(target.id, db); // Map(rightId -> granted?)
     const granted = [];
     const revoked = [];
@@ -115,7 +134,7 @@ export async function setUserRights(actor, id, codes) {
     const held = new Set(catalogue.filter((row) => wanted.has(row.rightCode)).map((row) => row.rightCode));
     return {
       user: { id: target.id, firstName: target.firstName, lastName: target.lastName, role: target.role },
-      modules: buildDialog(catalogue, held),
+      modules: buildDialog(offeredTo(target, catalogue), held),
       changes: { granted, revoked },
     };
   });
