@@ -26,5 +26,7 @@ router.get('/:jobCode', requirePermission(...HR_ACCESS), jobs.get);
 router.post('/', requirePermission('JOB_ADD'), jobs.create);
 router.patch('/:jobCode', requirePermission('JOB_EDIT'), jobs.update);
 router.delete('/:jobCode', requirePermission('JOB_DELETE'), jobs.remove);
+// Restore needs the Delete right too (the Rights dialog has no separate Restore right)
+router.patch('/:jobCode/restore', requirePermission('JOB_DELETE'), jobs.restore);
 
 export default router;

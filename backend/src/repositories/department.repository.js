@@ -1,12 +1,12 @@
 import { pool } from '../config/db.js';
 
 // S3-DEV-01: reads and writes Karla's department table (deptcode VARCHAR(3), deptname VARCHAR(20)).
-// It has no deleted_at column, so a delete here really removes the row.
+// A delete only fills deleted_at (status Inactive); restore empties it again. Nothing is removed.
 // Every value goes in through a $1, $2 ... placeholder, never glued into the SQL text.
 
 // jobCount = how many job history rows use the department. The screen uses it to grey out Delete.
 const SELECT = `
-  SELECT d.deptcode, d.deptname,
+  SELECT d.deptcode, d.deptname, d.deleted_at,
          (SELECT count(*) FROM jobhistory j WHERE j.deptcode = d.deptcode) AS job_count
     FROM department d`;
 
@@ -15,6 +15,10 @@ function toDepartment(row) {
   return {
     deptCode: row.deptcode,
     deptName: (row.deptname ?? '').trim(),
+    code: row.deptcode, // the key the Human Resources screen uses in the address of a row
+    name: (row.deptname ?? '').trim(),
+    status: row.deleted_at ? 'Inactive' : 'Active',
+    deleted: Boolean(row.deleted_at),
     jobHistoryCount,
     inUse: jobHistoryCount > 0,
   };
@@ -61,32 +65,52 @@ export async function updateName(db, deptCode, deptName) {
   return findByCode(deptCode, db);
 }
 
-export async function remove(db, deptCode) {
-  await db.query('DELETE FROM department WHERE deptcode = $1', [deptCode]);
+// Soft delete / restore: sets or empties deleted_at.
+export async function setDeleted(db, code, deleted) {
+  await db.query(
+    `UPDATE department SET deleted_at = CASE WHEN $2::boolean THEN now() ELSE NULL END WHERE deptcode = $1`,
+    [code, deleted],
+  );
+  return findByCode(code, db);
 }
 
-// GET list: search in code or name, paged, ordered by code. total = rows matching the search.
-export async function list({ search, limit, offset }, db = pool) {
+// GET list: search in code or name, a status tab, paged, ordered by code.
+//   status   'active' | 'inactive' | 'all'
+// counts = the three tab numbers with the search applied but the status ignored.
+export async function list({ search, status, limit, offset }, db = pool) {
   const params = [];
   const add = (value) => {
     params.push(value);
     return `$${params.length}`;
   };
-  let whereSql = '';
+  let searchSql = '';
   if (search) {
     const like = add(`%${search}%`);
-    whereSql = `WHERE d.deptcode ILIKE ${like} OR d.deptname ILIKE ${like}`;
+    searchSql = `WHERE (d.deptcode ILIKE ${like} OR d.deptname ILIKE ${like})`;
   }
 
-  const { rows: counted } = await db.query(`SELECT count(*) FROM department d ${whereSql}`, params);
-  const total = Number(counted[0].count);
-  if (total === 0 || offset >= total) return { departments: [], total };
+  const { rows: counted } = await db.query(
+    `SELECT count(*) FILTER (WHERE d.deleted_at IS NULL)     AS active,
+            count(*) FILTER (WHERE d.deleted_at IS NOT NULL) AS inactive,
+            count(*)                                         AS everyone
+       FROM department d ${searchSql}`,
+    params,
+  );
+  const counts = {
+    active: Number(counted[0].active),
+    inactive: Number(counted[0].inactive),
+    all: Number(counted[0].everyone),
+  };
+  const total = counts[status];
+  if (total === 0 || offset >= total) return { departments: [], total, counts };
 
+  const statusSql = { active: 'd.deleted_at IS NULL', inactive: 'd.deleted_at IS NOT NULL', all: 'TRUE' }[status];
+  const whereSql = searchSql ? `${searchSql} AND ${statusSql}` : `WHERE ${statusSql}`;
   const limitSql = add(limit);
   const offsetSql = add(offset);
   const { rows } = await db.query(
     `${SELECT} ${whereSql} ORDER BY d.deptcode LIMIT ${limitSql} OFFSET ${offsetSql}`,
     params,
   );
-  return { departments: rows.map(toDepartment), total };
+  return { departments: rows.map(toDepartment), total, counts };
 }
