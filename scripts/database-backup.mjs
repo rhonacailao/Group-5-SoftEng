@@ -229,6 +229,7 @@ async function restoreBackup(archiveArg, connection) {
             "--clean",
             "--if-exists",
             "--no-owner",
+            "--no-privileges",
             "--schema=public",
             "--use-list",
             restoreList.listPath,
