@@ -11,11 +11,13 @@ router.use(requireAuth);
 
 // S2-DEV-04: who may OPEN the product screen?
 // The main page (S1-DEV-08) shows the Product tile to anyone holding at least one right in the
-// Product module. That module has six: Add / Edit / Delete product and Add / Edit / Delete price.
+// Product module. That module has seven: View, Add / Edit / Delete product and Add / Edit / Delete
+// price. A plain User can only be given View; Admins can be given any of them.
 // Reading follows the same rule: at least ONE of them, or superadmin. A person who may only
 // manage prices still has to find the product first. The check runs on the server and asks the
 // database every time, so removing a right takes effect on the next request.
 const PRODUCT_ACCESS = [
+  'PRODUCT_VIEW',
   'PRODUCT_ADD',
   'PRODUCT_EDIT',
   'PRODUCT_DELETE',

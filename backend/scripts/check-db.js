@@ -18,7 +18,7 @@ try {
 
   if (have.includes('rights') && have.includes('role')) {
     const c = await pool.query('select (select count(*) from rights) as rights, (select count(*) from role) as roles');
-    console.log(`\nSeed data: ${c.rows[0].rights} rights, ${c.rows[0].roles} roles (expected 36 and 3)`);
+    console.log(`\nSeed data: ${c.rows[0].rights} rights, ${c.rows[0].roles} roles (expected 38 and 3)`);
   }
 
   try {

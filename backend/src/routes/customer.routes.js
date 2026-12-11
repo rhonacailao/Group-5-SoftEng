@@ -9,11 +9,12 @@ const router = Router();
 router.use(requireAuth);
 
 // S2-DEV-01 / S2-DEV-02: who may OPEN the customer screens?
-// The Rights dialog only has Add / Edit / Delete for the Customer module, and the main page
+// The Customer module has View, Add, Edit and Delete. A plain User can only be given View (the
+// Rights dialog offers nothing else for them); Admins can be given any of the four. The main page
 // (S1-DEV-08) shows the Customer tile to anyone holding at least one of them. Reading follows
 // the same rule: at least ONE customer right, or superadmin. The check runs on the server and
 // asks the database every time, so removing a right takes effect on the next request.
-const CUSTOMER_ACCESS = ['CUSTOMER_ADD', 'CUSTOMER_EDIT', 'CUSTOMER_DELETE'];
+const CUSTOMER_ACCESS = ['CUSTOMER_VIEW', 'CUSTOMER_ADD', 'CUSTOMER_EDIT', 'CUSTOMER_DELETE'];
 
 router.get('/', requirePermission(...CUSTOMER_ACCESS), customers.list);
 
