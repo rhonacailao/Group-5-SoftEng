@@ -17,6 +17,7 @@ import ReportsPage from "./pages/ReportsPage";
 import HumanResourcesPage from "./pages/HumanResourcesPage";
 import UserManagementPage from "./pages/UserManagementPage";
 import SystemSettingsPage from "./pages/SystemSettingsPage";
+import AuditLogPage from "./pages/AuditLogPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RoleRoute from "./components/RoleRoute";
 import { useAuthStore } from "./store/authStore";
@@ -67,6 +68,7 @@ function App() {
           {/* Superadmin only */}
           <Route element={<RoleRoute allow={["superadmin"]} />}>
             <Route path="/system-settings" element={<SystemSettingsPage />} />
+            <Route path="/audit-log" element={<AuditLogPage />} />
           </Route>
         </Route>
       </Route>

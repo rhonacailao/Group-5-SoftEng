@@ -52,12 +52,13 @@ const adminLinks: NavItem[] = [
 
 const superadminLinks: NavItem[] = [
   { to: "/system-settings", label: "System Settings", icon: "fa-sliders" },
+  { to: "/audit-log", label: "Audit Log", icon: "fa-list-check" },
 ];
 
 /**
  * Dashboard on its own, then "Modules", then "Administration".
  * User: Customers, Products, Sales. Admin: + Human Resources, and the Administration group
- * (User Management). Superadmin: + System Settings in Administration.
+ * (User Management). Superadmin: + System Settings and Audit Log in Administration.
  */
 function sectionsFor(role?: Role, demo = false): NavSection[] {
   const admin = isAdminOrAbove(role);
