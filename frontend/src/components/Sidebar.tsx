@@ -48,6 +48,7 @@ const adminLinks: NavItem[] = [
 
 const superadminLinks: NavItem[] = [
   { to: "/system-settings", label: "System Settings", icon: "fa-sliders" },
+  { to: "/audit-log", label: "Audit Log", icon: "fa-list-check" },
 ];
 
 /**
