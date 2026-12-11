@@ -216,7 +216,7 @@ describe('S3-DEV-07 time at the company', () => {
 describe('S3-DEV-07 stamp', () => {
   beforeEach(async () => { await loadAuditTriggers(); });
 
-  test('only admin and superadmin see stamps (on the person and on each timeline row)', async () => {
+  test('only the superadmin sees stamps (on the person and on each timeline row); an admin does not', async () => {
     const plain = await hr();
     const p0 = (await profile(plain, '00001')).body.profile;
     assert.equal('stamp' in p0, false);
@@ -225,12 +225,18 @@ describe('S3-DEV-07 stamp', () => {
     const adminId = await seedUser({ email: 'adm@x.co', role: 'admin', first: 'Ada', last: 'Min' });
     await give(adminId, 'JOB_HISTORY_VIEW');
     const admin = await as('adm@x.co');
-    let p = (await profile(admin, '00001')).body.profile;
+    const pa = (await profile(admin, '00001')).body.profile;
+    assert.equal('stamp' in pa, false); // an admin does not
+    assert.equal('stamp' in pa.timeline[0], false);
+
+    await seedUser({ email: 'sa@x.co', role: 'superadmin', first: 'Sue', last: 'Boss' });
+    const sup = await as('sa@x.co');
+    let p = (await profile(sup, '00001')).body.profile;
     assert.equal(p.stamp.action, 'CREATED');
     assert.equal(p.timeline[1].stamp.action, 'CREATED');
     await plain.patch('/api/employees/00001', { firstName: 'Johnny' });
     await plain.post('/api/employees/00001/job-history', { jobCode: 'MGR', deptCode: 'IT', effDate: '2011-01-01', salary: 60000 });
-    p = (await profile(admin, '00001')).body.profile;
+    p = (await profile(sup, '00001')).body.profile;
     assert.equal(p.stamp.action, 'EDITED');
     assert.equal(p.timeline.at(-1).stamp.action, 'CREATED');
   });

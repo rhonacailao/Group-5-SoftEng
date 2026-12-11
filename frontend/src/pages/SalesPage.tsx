@@ -49,7 +49,8 @@ type DetailsState = {
 function SalesPage() {
   const user = useAuthStore((s) => s.user);
   const isDemo = user?.id === DEMO_USER_ID;
-  const seesStamps = user?.role === "admin" || user?.role === "superadmin";
+  // Only a Superadmin sees the Stamp column (the offline demo shows it so the screen can be previewed)
+  const seesStamps = isDemo || user?.role === "superadmin";
   const { toasts, notify } = useToasts();
 
   // What this person may do comes from the Rights dialog, through GET /api/menu.

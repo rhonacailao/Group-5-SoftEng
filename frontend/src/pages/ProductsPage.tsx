@@ -41,7 +41,8 @@ import { useDismiss } from "../lib/useDismiss";
 //
 //                      User                    Admin                       Superadmin
 //   Rows               Active only             Active + deleted            Active + deleted
-//   Status / Stamp     hidden                  shown                       shown
+//   Status             hidden                  shown                       shown
+//   Stamp              hidden                  hidden                      shown
 //   Inactive/All tabs  hidden                  shown                       shown
 //   Buttons            only the rights an      only the rights the         every button (a superadmin
 //                      Admin granted them      Rights dialog granted       implicitly holds all rights)
@@ -73,7 +74,8 @@ function ProductsPage() {
   // The demo account can preview each role. A real account always gets its own role.
   const [previewRole, setPreviewRole] = useState<Role>(asRole(user?.role));
   const viewRole: Role = isDemo ? previewRole : asRole(user?.role);
-  const privileged = isAdminOrAbove(viewRole); // sees deleted rows, Status, Stamp and the tabs
+  const privileged = isAdminOrAbove(viewRole); // sees deleted rows, Status and the tabs
+  const seesStamps = isSuperadmin(viewRole); // ONLY the Superadmin sees the Stamp column
 
   // What this person may do. Superadmin implicitly holds every right (same rule as the server);
   // Admin and User only hold what the Rights dialog granted, read from GET /api/menu.
@@ -288,7 +290,7 @@ function ProductsPage() {
   );
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const colCount = 5 + (privileged ? 2 : 0);
+  const colCount = 5 + (privileged ? 1 : 0) + (seesStamps ? 1 : 0);
   const loading = data === null && !listError;
   const loadFailed = listError !== null && data === null;
   const filtering = query.trim() !== "" || unit !== "";
@@ -494,7 +496,7 @@ function ProductsPage() {
                   Status
                 </th>
               )}
-              {privileged && (
+              {seesStamps && (
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Stamp
                 </th>
@@ -612,7 +614,7 @@ function ProductsPage() {
                       <StatusBadge status={p.status} />
                     </td>
                   )}
-                  {privileged && (
+                  {seesStamps && (
                     <td className="px-4 py-3">
                       <Stamp value={p.stamp} />
                     </td>

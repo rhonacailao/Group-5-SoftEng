@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, errorMessage } from "../lib/api";
+import { useAuthStore } from "../store/authStore";
 import ConfirmDialog from "./ConfirmDialog";
 import LookupDialog, {
   type LookupDialogValues,
@@ -107,7 +108,7 @@ const hideBelowClass = {
   lg: "hidden lg:table-cell",
   xl: "hidden xl:table-cell",
 };
-// The Stamp column is long and for admins only: it is the first to go on small screens
+// The Stamp column is long and for the Superadmin only: it is the first to go on small screens
 const STAMP_CELL = "hidden lg:table-cell";
 
 const actionButton =
@@ -168,6 +169,9 @@ function LookupPanel({ config, rights, demo, rowActions }: LookupPanelProps) {
   const canAdd = rights.includes(`${config.rightsPrefix}_ADD`);
   const canEdit = rights.includes(`${config.rightsPrefix}_EDIT`);
   const canDelete = rights.includes(`${config.rightsPrefix}_DELETE`); // Delete right = delete AND restore
+  // ONLY the Superadmin sees the Stamp column (the offline demo shows it so the screen can be previewed)
+  const role = useAuthStore((st) => st.user?.role);
+  const seesStamps = demo || role === "superadmin";
 
   const [data, setData] = useState<LookupListResponse | null>(null);
   const [tab, setTab] = useState<LookupTab>("active");
@@ -354,8 +358,8 @@ function LookupPanel({ config, rights, demo, rowActions }: LookupPanelProps) {
     return parts.join(" · ") || undefined;
   })();
 
-  // Users with the Delete right can open the Inactive and All tabs and see Status and Stamp;
-  // everyone else sees the Active rows only (same rule as Customers).
+  // Users with the Delete right can open the Inactive and All tabs and see Status; only the Superadmin
+  // also sees Stamp. Everyone else sees the Active rows only (same rule as Customers).
   const showTabs = canDelete;
   const counts = data?.counts;
   const rows = data?.items ?? [];
@@ -363,7 +367,7 @@ function LookupPanel({ config, rights, demo, rowActions }: LookupPanelProps) {
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const hasActions = canEdit || canDelete || rowActions !== undefined;
   const colCount =
-    1 + columns.length + (canDelete ? 2 : 0) + (hasActions ? 1 : 0);
+    1 + columns.length + (canDelete ? 1 : 0) + (seesStamps ? 1 : 0) + (hasActions ? 1 : 0);
   const loading = data === null && !listError;
   const loadFailed = listError !== null && data === null;
   const searching = query.trim() !== "";
@@ -484,20 +488,20 @@ function LookupPanel({ config, rights, demo, rowActions }: LookupPanelProps) {
                 </th>
               ))}
               {canDelete && (
-                <>
-                  <th
-                    scope="col"
-                    className={`px-4 py-3 font-semibold ${fit ? "w-[5.5rem]" : ""}`}
-                  >
-                    Status
-                  </th>
-                  <th
-                    scope="col"
-                    className={`px-4 py-3 font-semibold ${fit ? "w-[7rem]" : ""} ${STAMP_CELL}`}
-                  >
-                    Stamp
-                  </th>
-                </>
+                <th
+                  scope="col"
+                  className={`px-4 py-3 font-semibold ${fit ? "w-[5.5rem]" : ""}`}
+                >
+                  Status
+                </th>
+              )}
+              {seesStamps && (
+                <th
+                  scope="col"
+                  className={`px-4 py-3 font-semibold ${fit ? "w-[7rem]" : ""} ${STAMP_CELL}`}
+                >
+                  Stamp
+                </th>
               )}
               {hasActions && (
                 <th
@@ -613,23 +617,23 @@ function LookupPanel({ config, rights, demo, rowActions }: LookupPanelProps) {
                     </td>
                   ))}
                   {canDelete && (
-                    <>
-                      <td className="px-4 py-3">
-                        <Badge variant={deleted ? "danger" : "success"}>
-                          {row.status}
-                        </Badge>
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-sm text-dark-grey ${STAMP_CELL}`}
-                      >
-                        {/* The server sends { action, user, date }; the offline demo still has one line of text */}
-                        {typeof row.stamp === "string" ? (
-                          row.stamp
-                        ) : (
-                          <Stamp value={row.stamp} />
-                        )}
-                      </td>
-                    </>
+                    <td className="px-4 py-3">
+                      <Badge variant={deleted ? "danger" : "success"}>
+                        {row.status}
+                      </Badge>
+                    </td>
+                  )}
+                  {seesStamps && (
+                    <td
+                      className={`px-4 py-3 text-sm text-dark-grey ${STAMP_CELL}`}
+                    >
+                      {/* The server sends { action, user, date }; the offline demo still has one line of text */}
+                      {typeof row.stamp === "string" ? (
+                        row.stamp
+                      ) : (
+                        <Stamp value={row.stamp} />
+                      )}
+                    </td>
                   )}
                   {hasActions && (
                     <td className="px-4 py-3">

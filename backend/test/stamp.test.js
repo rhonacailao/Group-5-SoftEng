@@ -40,14 +40,18 @@ describe('Stamp on products', () => {
     assert.ok(hist.body.prices.every((p) => !('stamp' in p)));
   });
 
-  test('an admin and a superadmin get a stamp on every listed product', async () => {
-    for (const role of ['admin', 'superadmin']) {
-      const c = await staff(`${role}@x.co`, role);
-      const list = await c.get('/api/products?pageSize=5');
-      assert.equal(list.status, 200);
-      for (const p of list.body.products) {
-        assert.deepEqual(Object.keys(p.stamp), ['action', 'user', 'date'], p.prodCode);
-      }
+  test('a superadmin gets a stamp on every listed product; an admin gets none', async () => {
+    const admin = await staff('admin@x.co', 'admin');
+    const adminList = await admin.get('/api/products?pageSize=5');
+    assert.equal(adminList.status, 200);
+    assert.ok(adminList.body.products.every((p) => !('stamp' in p)));
+    assert.ok(!('stamp' in (await admin.get('/api/products/AK0001')).body.product));
+
+    const sup = await staff('superadmin@x.co', 'superadmin');
+    const list = await sup.get('/api/products?pageSize=5');
+    assert.equal(list.status, 200);
+    for (const p of list.body.products) {
+      assert.deepEqual(Object.keys(p.stamp), ['action', 'user', 'date'], p.prodCode);
     }
   });
 
