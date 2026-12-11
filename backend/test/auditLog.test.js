@@ -219,4 +219,11 @@ describe('S4-DEV-08 audit log viewer: filters and paging', () => {
     assert.equal(body.entries[0].action, 'RESTORE');
     assert.equal(body.entries[0].recordKey, custNo);
   });
+
+  test('the report_audit_log spellings work too: recordKey exact, tableName and actionBy aliases', async () => {
+    const body = await get(sa, `?tableName=CUSTOMER&actionBy=D@X.CO&recordKey=${custNo}&pageSize=100`);
+    assert.ok(body.total >= 5);
+    assert.ok(body.entries.every((e) => e.recordKey === custNo && e.tableName === 'customer' && e.actionBy === 'd@x.co'));
+    assert.equal((await get(sa, `?recordKey=${custNo}X`)).total, 0); // exact, not a substring
+  });
 });

@@ -22,7 +22,9 @@ function readDay(query, field) {
   return value;
 }
 
-// GET /api/audit-log?search=&table=&action=&by=&from=&to=&page=&pageSize=
+// GET /api/audit-log?search=&table=&action=&by=&recordKey=&from=&to=&page=&pageSize=
+// The report_audit_log() spellings (tableName, actionBy) are accepted as aliases, so both
+// parameter styles name the same filters and there is only this one endpoint to maintain.
 export async function list(query) {
   const page = toInt(query.page, 1, 1, 1_000_000);
   const pageSize = toInt(query.pageSize, 20, 1, 100);
@@ -46,9 +48,10 @@ export async function list(query) {
   const [result, tables] = await Promise.all([
     audit.list({
       search: search ? escapeLike(search) : '',
-      tableName: text(query.table).slice(0, 100),
+      tableName: (text(query.table) || text(query.tableName)).slice(0, 100),
       action,
-      actionBy: text(query.by).slice(0, 100),
+      actionBy: (text(query.by) || text(query.actionBy)).slice(0, 100),
+      recordKey: text(query.recordKey).slice(0, 100),
       from,
       to,
       limit: pageSize,

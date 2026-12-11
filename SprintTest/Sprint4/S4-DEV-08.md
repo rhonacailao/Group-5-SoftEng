@@ -14,6 +14,6 @@ Test Steps:
 >Log in as a non-superadmin user and verify the Audit Log viewer is hidden/blocked and direct API calls return 403 Forbidden.
 
 Expected Result: Superadmin can inspect audit logs accurately, while non-superadmin users are strictly blocked (403 Forbidden).
-Actual Result: Superadmin audit log viewer and 403 Forbidden restriction for non-superadmin accounts verified across UI and API.
+Actual Result: Superadmin audit log viewer and 403 Forbidden restriction for non-superadmin accounts verified across UI and API. The offline demo account can open the page with sample entries only; the API itself still refuses every non-superadmin. Filters: search, table, action, who, exact record key, and from/to dates (the tableName/actionBy/recordKey spellings of report_audit_log() are accepted as aliases), newest first with paging. Automated suite backend/test/auditLog.test.js passes (19 cases); full backend suite 1684/1684; frontend build and lint pass. Two duplicate audit implementations left by a merge (one page with two components, two API libs, two routes/links) were merged into the single implementation above.
 
 Status: PASS ✅
