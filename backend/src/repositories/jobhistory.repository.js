@@ -63,12 +63,12 @@ export async function jobOnDate(db, empNo, effDate) {
 }
 
 export async function jobExists(db, jobCode) {
-  const { rows } = await db.query('SELECT 1 FROM job WHERE jobcode = $1', [jobCode]);
+  const { rows } = await db.query('SELECT 1 FROM job WHERE jobcode = $1 AND deleted_at IS NULL', [jobCode]);
   return rows.length > 0;
 }
 
 export async function departmentExists(db, deptCode) {
-  const { rows } = await db.query('SELECT 1 FROM department WHERE deptcode = $1', [deptCode]);
+  const { rows } = await db.query('SELECT 1 FROM department WHERE deptcode = $1 AND deleted_at IS NULL', [deptCode]);
   return rows.length > 0;
 }
 

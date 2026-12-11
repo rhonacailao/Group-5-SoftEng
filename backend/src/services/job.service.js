@@ -1,5 +1,6 @@
 import { withTransaction } from '../config/db.js';
 import * as jobs from '../repositories/job.repository.js';
+import * as audit from '../repositories/audit.repository.js';
 import { addStamps } from './stamp.service.js';
 import { HttpError } from '../utils/httpError.js';
 import { escapeLike, toInt } from '../utils/validators.js';
@@ -29,8 +30,16 @@ function checkDesc(raw) {
   return { value };
 }
 
+// The Human Resources screen sends { code, name }; the API's own names are { jobCode, jobDesc }. Both work.
+function withAliases(body) {
+  const input = body && typeof body === 'object' ? { ...body } : {};
+  if (input.jobCode === undefined && input.code !== undefined) input.jobCode = input.code;
+  if (input.jobDesc === undefined && input.name !== undefined) input.jobDesc = input.name;
+  return input;
+}
+
 function readFields(body, { creating }) {
-  const input = body && typeof body === 'object' ? body : {};
+  const input = withAliases(body);
   const errors = {};
   const values = {};
   if (creating) {
@@ -59,18 +68,27 @@ function descTaken(jobDesc, otherCode) {
 
 const stamped = async (rows, viewer) => addStamps(rows, 'job', (d) => d.jobCode, viewer);
 
-// GET /api/jobs?search=&page=&pageSize=
+const STATUSES = ['active', 'inactive', 'all'];
+
+// GET /api/jobs?status=active|inactive|all&search=&page=&pageSize=
+// `items` is the name the Human Resources screen reads; `jobs` follows the other modules.
 export async function list(query, viewer) {
   const page = toInt(query.page, 1, 1, 1_000_000);
   const pageSize = toInt(query.pageSize, 20, 1, 100);
   const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
+  const status = query.status === undefined || query.status === '' ? 'active' : String(query.status).toLowerCase();
+  if (!STATUSES.includes(status)) {
+    throw new HttpError(400, 'status must be active, inactive or all.', { errors: { status: 'Use active, inactive or all.' } });
+  }
 
-  const { jobs: rows, total } = await jobs.list({
+  const { jobs: rows, total, counts } = await jobs.list({
     search: search ? escapeLike(search) : '',
+    status,
     limit: pageSize,
     offset: (page - 1) * pageSize,
   });
-  return { jobs: await stamped(rows, viewer), total, page, pageSize };
+  const withStamps = await stamped(rows, viewer);
+  return { jobs: withStamps, items: withStamps, total, counts, page, pageSize };
 }
 
 // GET /api/jobs/:jobCode
@@ -102,7 +120,7 @@ export async function create(actor, body) {
 // PATCH /api/jobs/:jobCode : only the description can change
 export async function update(actor, rawDeptCode, body) {
   const jobCode = parseDeptCode(rawDeptCode);
-  const input = body && typeof body === 'object' ? body : {};
+  const input = withAliases(body);
   if (input.jobDesc === undefined) {
     throw new HttpError(400, 'Nothing to change.', { errors: { form: 'Send jobDesc. The code cannot be changed.' } });
   }
@@ -112,6 +130,7 @@ export async function update(actor, rawDeptCode, body) {
     await jobs.lockDescs(db);
     const current = await jobs.findByCode(jobCode, db, { lock: true });
     if (!current) throw new HttpError(404, 'Job not found');
+    if (current.deleted) throw new HttpError(409, 'This job is deleted. Restore it before editing.', { code: 'DELETED' });
     if (current.jobDesc === jobDesc) return current; // nothing changed: leave the audit log alone
     const other = await jobs.findByDesc(db, jobDesc, jobCode);
     if (other) throw descTaken(jobDesc, other);
@@ -121,25 +140,52 @@ export async function update(actor, rawDeptCode, body) {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// DELETE /api/jobs/:jobCode
-// The table has no soft-delete column, so this removes the row for good. Same rule as the design:
-// a parent cannot be deleted while child records still point at it, so a job used by any
+// DELETE /api/jobs/:jobCode : soft delete. The row stays, deleted_at is filled and the job moves to the
+// Inactive tab. A parent cannot be deleted while child records still point at it, so a job used by any
 // job history row is refused.
-export async function remove(actor, rawDeptCode) {
-  const jobCode = parseDeptCode(rawDeptCode);
+export async function remove(actor, rawJobCode) {
+  const code = parseDeptCode(rawJobCode);
 
   return withTransaction(actor.email, async (db) => {
     // The row lock also makes a job history insert for this job wait (foreign key)
-    const current = await jobs.findByCode(jobCode, db, { lock: true });
+    const current = await jobs.findByCode(code, db, { lock: true });
     if (!current) throw new HttpError(404, 'Job not found');
+    if (current.deleted) throw new HttpError(409, 'This job is already deleted.', { code: 'ALREADY_DELETED' });
     if (current.jobHistoryCount > 0) {
       throw new HttpError(
         409,
-        `${jobCode} cannot be deleted: it is still used by ${plural(current.jobHistoryCount, 'job history record')}.`,
+        `${code} cannot be deleted: it is still used by ${plural(current.jobHistoryCount, 'job history record')}.`,
         { code: 'HAS_ACTIVE_CHILDREN' },
       );
     }
-    await jobs.remove(db, jobCode);
-    return current;
+    const deleted = await jobs.setDeleted(db, code, true);
+    await audit.write(
+      {
+        tableName: 'job', action: 'DELETE', recordKey: code,
+        oldValues: { status: 'Active' }, newValues: { status: 'Inactive' }, actor,
+      },
+      db,
+    );
+    return deleted;
+  });
+}
+
+// PATCH /api/jobs/:jobCode/restore : puts a deleted job back on the Active tab
+export async function restore(actor, rawJobCode) {
+  const code = parseDeptCode(rawJobCode);
+
+  return withTransaction(actor.email, async (db) => {
+    const current = await jobs.findByCode(code, db, { lock: true });
+    if (!current) throw new HttpError(404, 'Job not found');
+    if (!current.deleted) throw new HttpError(409, 'This job is not deleted.', { code: 'NOT_DELETED' });
+    const restored = await jobs.setDeleted(db, code, false);
+    await audit.write(
+      {
+        tableName: 'job', action: 'RESTORE', recordKey: code,
+        oldValues: { status: 'Inactive' }, newValues: { status: 'Active' }, actor,
+      },
+      db,
+    );
+    return restored;
   });
 }

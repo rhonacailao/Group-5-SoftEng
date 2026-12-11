@@ -22,3 +22,8 @@ export async function remove(req, res) {
   const department = await departmentService.remove(req.user, req.params.deptCode);
   res.json({ ok: true, department });
 }
+
+export async function restore(req, res) {
+  const department = await departmentService.restore(req.user, req.params.deptCode);
+  res.json({ ok: true, department });
+}

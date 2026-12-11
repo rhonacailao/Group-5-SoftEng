@@ -22,3 +22,8 @@ export async function remove(req, res) {
   const job = await jobService.remove(req.user, req.params.jobCode);
   res.json({ ok: true, job });
 }
+
+export async function restore(req, res) {
+  const job = await jobService.restore(req.user, req.params.jobCode);
+  res.json({ ok: true, job });
+}

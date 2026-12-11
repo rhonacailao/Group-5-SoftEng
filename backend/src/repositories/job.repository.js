@@ -1,12 +1,12 @@
 import { pool } from '../config/db.js';
 
 // S3-DEV-02: reads and writes Karla's job table (jobcode VARCHAR(4), jobdesc VARCHAR(20)).
-// It has no deleted_at column, so a delete here really removes the row.
+// A delete only fills deleted_at (status Inactive); restore empties it again. Nothing is removed.
 // Every value goes in through a $1, $2 ... placeholder, never glued into the SQL text.
 
 // jobCount = how many job history rows use the job. The screen uses it to grey out Delete.
 const SELECT = `
-  SELECT d.jobcode, d.jobdesc,
+  SELECT d.jobcode, d.jobdesc, d.deleted_at,
          (SELECT count(*) FROM jobhistory j WHERE j.jobcode = d.jobcode) AS job_count
     FROM job d`;
 
@@ -15,6 +15,10 @@ function toJob(row) {
   return {
     jobCode: row.jobcode,
     jobDesc: (row.jobdesc ?? '').trim(),
+    code: row.jobcode, // the key the Human Resources screen uses in the address of a row
+    name: (row.jobdesc ?? '').trim(),
+    status: row.deleted_at ? 'Inactive' : 'Active',
+    deleted: Boolean(row.deleted_at),
     jobHistoryCount,
     inUse: jobHistoryCount > 0,
   };
@@ -61,32 +65,52 @@ export async function updateDesc(db, jobCode, jobDesc) {
   return findByCode(jobCode, db);
 }
 
-export async function remove(db, jobCode) {
-  await db.query('DELETE FROM job WHERE jobcode = $1', [jobCode]);
+// Soft delete / restore: sets or empties deleted_at.
+export async function setDeleted(db, code, deleted) {
+  await db.query(
+    `UPDATE job SET deleted_at = CASE WHEN $2::boolean THEN now() ELSE NULL END WHERE jobcode = $1`,
+    [code, deleted],
+  );
+  return findByCode(code, db);
 }
 
-// GET list: search in code or description, paged, ordered by code. total = rows matching the search.
-export async function list({ search, limit, offset }, db = pool) {
+// GET list: search in code or name, a status tab, paged, ordered by code.
+//   status   'active' | 'inactive' | 'all'
+// counts = the three tab numbers with the search applied but the status ignored.
+export async function list({ search, status, limit, offset }, db = pool) {
   const params = [];
   const add = (value) => {
     params.push(value);
     return `$${params.length}`;
   };
-  let whereSql = '';
+  let searchSql = '';
   if (search) {
     const like = add(`%${search}%`);
-    whereSql = `WHERE d.jobcode ILIKE ${like} OR d.jobdesc ILIKE ${like}`;
+    searchSql = `WHERE (d.jobcode ILIKE ${like} OR d.jobdesc ILIKE ${like})`;
   }
 
-  const { rows: counted } = await db.query(`SELECT count(*) FROM job d ${whereSql}`, params);
-  const total = Number(counted[0].count);
-  if (total === 0 || offset >= total) return { jobs: [], total };
+  const { rows: counted } = await db.query(
+    `SELECT count(*) FILTER (WHERE d.deleted_at IS NULL)     AS active,
+            count(*) FILTER (WHERE d.deleted_at IS NOT NULL) AS inactive,
+            count(*)                                         AS everyone
+       FROM job d ${searchSql}`,
+    params,
+  );
+  const counts = {
+    active: Number(counted[0].active),
+    inactive: Number(counted[0].inactive),
+    all: Number(counted[0].everyone),
+  };
+  const total = counts[status];
+  if (total === 0 || offset >= total) return { jobs: [], total, counts };
 
+  const statusSql = { active: 'd.deleted_at IS NULL', inactive: 'd.deleted_at IS NOT NULL', all: 'TRUE' }[status];
+  const whereSql = searchSql ? `${searchSql} AND ${statusSql}` : `WHERE ${statusSql}`;
   const limitSql = add(limit);
   const offsetSql = add(offset);
   const { rows } = await db.query(
     `${SELECT} ${whereSql} ORDER BY d.jobcode LIMIT ${limitSql} OFFSET ${offsetSql}`,
     params,
   );
-  return { jobs: rows.map(toJob), total };
+  return { jobs: rows.map(toJob), total, counts };
 }

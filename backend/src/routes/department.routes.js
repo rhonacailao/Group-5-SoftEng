@@ -26,5 +26,7 @@ router.get('/:deptCode', requirePermission(...HR_ACCESS), departments.get);
 router.post('/', requirePermission('DEPARTMENT_ADD'), departments.create);
 router.patch('/:deptCode', requirePermission('DEPARTMENT_EDIT'), departments.update);
 router.delete('/:deptCode', requirePermission('DEPARTMENT_DELETE'), departments.remove);
+// Restore needs the Delete right too (the Rights dialog has no separate Restore right)
+router.patch('/:deptCode/restore', requirePermission('DEPARTMENT_DELETE'), departments.restore);
 
 export default router;
