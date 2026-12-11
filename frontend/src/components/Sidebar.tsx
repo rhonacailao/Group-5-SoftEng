@@ -54,7 +54,7 @@ const superadminLinks: NavItem[] = [
 /**
  * Dashboard on its own, then "Modules", then "Administration".
  * User: Customers, Products, Sales. Admin: + Human Resources, and the Administration group
- * (User Management). Superadmin: + System Settings in Administration.
+ * (User Management). Superadmin: + System Settings and Audit Log in Administration.
  */
 function sectionsFor(role?: Role): NavSection[] {
   const admin = isAdminOrAbove(role);
