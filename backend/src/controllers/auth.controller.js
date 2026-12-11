@@ -7,7 +7,9 @@ import { SESSION_COOKIE } from '../middleware/auth.js';
 function cookieOptions() {
   return {
     httpOnly: true,                                  // JavaScript in the page cannot read it
-    sameSite: 'lax',                                 // not sent along with requests from other sites
+    // The frontend and the API are on different sites when deployed, so the cookie must be allowed
+    // to travel between them ('none' needs secure, set below). Locally both are on localhost: 'lax'.
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     secure: process.env.NODE_ENV === 'production',   // https only when deployed
     maxAge: authService.sessionHours() * 60 * 60 * 1000,
     path: '/',
