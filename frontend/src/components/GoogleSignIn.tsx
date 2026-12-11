@@ -8,14 +8,14 @@ function GoogleSignIn() {
         aria-label="or"
         className="flex items-center gap-4 text-dark-grey"
       >
-        <span className="h-px flex-1 bg-light-grey" />
+        <span className="h-px flex-1 bg-dark/20" />
         <span>Or</span>
-        <span className="h-px flex-1 bg-light-grey" />
+        <span className="h-px flex-1 bg-dark/20" />
       </div>
 
       <button
         type="button"
-        className="flex w-full items-center justify-center gap-3 px-4 py-2 bg-white text-dark rounded-md shadow-lg border border-light-grey transition-colors duration-200 ease-in-out hover:bg-light-grey"
+        className="flex w-full items-center justify-center gap-3 px-4 py-2 bg-paper text-dark rounded-md shadow-lg border border-light-grey transition-colors duration-200 ease-in-out hover:bg-light-grey"
       >
         <svg
           aria-hidden="true"
