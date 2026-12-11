@@ -258,7 +258,7 @@ function Sidebar() {
     <div
       ref={wrapRef}
       style={{ width: collapsed ? COLLAPSED_WIDTH : width }}
-      className={`sticky top-0 z-40 h-screen shrink-0 ${
+      className={`sticky top-0 z-40 h-screen shrink-0 print:hidden ${
         dragging
           ? ""
           : "transition-[width] duration-200 ease-in-out motion-reduce:transition-none"

@@ -76,12 +76,10 @@ input:-webkit-autofill:active {
   transition: background-color 600000s ease-in-out 0s;
 }
 
-/* S4-DEV-04: Print / Save as PDF on the Reports screen. Only the report (.print-area) is printed;
-   the sidebar, top bar, menu and buttons are hidden. */
+/* S4-DEV-04: Print / Save as PDF on the Reports screen. The sidebar, top bar, menu and buttons
+   are removed with print:hidden, so they take no space and the report is centered on the paper. */
 @media print {
   @page { margin: 12mm; }
-  body * { visibility: hidden; }
-  .print-area, .print-area * { visibility: visible; }
-  .print-area { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; }
+  body { background: #fff; }
   thead { display: table-header-group; } /* header row repeats on every printed page */
 }
