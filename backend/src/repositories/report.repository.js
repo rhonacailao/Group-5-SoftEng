@@ -92,3 +92,57 @@ export async function employees({ scope }, db = pool) {
     })),
   };
 }
+
+// S4-DEV-05: the "Top N" reports of a date range. The ranking itself is Karla's (S4-DBA-03):
+// the report_top_customers / report_top_products / report_top_sales database functions, which add up
+// each sale from its lines at the price in effect on the SALE date (views sales_totals, sales_line_amounts).
+// Both dates are included. The service has already checked the dates and Top N; the functions check them again.
+// The rank is the position in her order (money, then name, then code), so a tie never shares a rank.
+const rank = (items) => items.map((item, i) => ({ rank: i + 1, ...item }));
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+
+export async function topCustomers({ start, end, topN }, db = pool) {
+  const { rows } = await db.query(
+    `SELECT custno, custname, transaction_count, sales_total
+       FROM public.report_top_customers($1::date, $2::date, $3::int)`,
+    [start, end, topN],
+  );
+  return rank(rows.map((r) => ({
+    custNo: r.custno,
+    custName: trimmed(r.custname) ?? '',
+    transactionCount: Number(r.transaction_count),
+    salesTotal: num(r.sales_total),
+  })));
+}
+
+export async function topProducts({ start, end, topN }, db = pool) {
+  const { rows } = await db.query(
+    `SELECT prodcode, description, transaction_count, quantity_sold, sales_amount
+       FROM public.report_top_products($1::date, $2::date, $3::int)`,
+    [start, end, topN],
+  );
+  return rank(rows.map((r) => ({
+    prodCode: r.prodcode,
+    description: trimmed(r.description) ?? '',
+    transactionCount: Number(r.transaction_count),
+    quantitySold: num(r.quantity_sold),
+    salesAmount: num(r.sales_amount),
+  })));
+}
+
+export async function topSales({ start, end, topN }, db = pool) {
+  const { rows } = await db.query(
+    `SELECT transno, to_char(salesdate, 'YYYY-MM-DD') AS salesdate, custno, custname, empno, employee_name, sales_total
+       FROM public.report_top_sales($1::date, $2::date, $3::int)`,
+    [start, end, topN],
+  );
+  return rank(rows.map((r) => ({
+    transNo: r.transno,
+    salesDate: r.salesdate,
+    custNo: r.custno,
+    custName: trimmed(r.custname),
+    empNo: r.empno,
+    employee: trimmed(r.employee_name),
+    salesTotal: num(r.sales_total),
+  })));
+}

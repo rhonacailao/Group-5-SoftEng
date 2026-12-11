@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import { api, errorMessage } from "../lib/api";
 import ErrorBanner from "../components/ErrorBanner";
+import ConfirmDialog from "../components/ConfirmDialog";
 import SaleDetailsDialog from "../components/SaleDetailsDialog";
 import SaleDialog from "../components/SaleDialog";
 import SalesPagination from "../components/SalesPagination";
@@ -24,6 +26,7 @@ import {
   type ApiSale,
   type CustomerOption,
   type SaleListResponse,
+  type SaleTab,
   type SalespersonOption,
   type SaleValues,
 } from "../lib/sales";
@@ -53,11 +56,13 @@ function SalesPage() {
   // The server checks every request again, so hiding a button is only a convenience.
   const [rights, setRights] = useState<string[]>([]);
   const canAdd = rights.includes(RIGHTS.add);
+  const canDelete = rights.includes(RIGHTS.delete); // Delete right = delete AND restore (S4-DEV-07)
   // Any of the four Sale Detail rights opens the lines; the dialog then offers only what is allowed
   const canOpen = rights.some((r) => r.startsWith("SALE_DETAIL_"));
   const [details, setDetails] = useState<DetailsState>(null);
 
   const [data, setData] = useState<SaleListResponse | null>(null);
+  const [tab, setTab] = useState<SaleTab>("active");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
@@ -76,6 +81,11 @@ function SalesPage() {
   const [opening, setOpening] = useState(false);
   const [loadingPeople, setLoadingPeople] = useState(false);
   const peopleRequest = useRef(0); // only the newest salesperson request may update the list
+  // Confirm-delete state: the sale waiting for a yes, and what the server said when asked
+  const [pendingDelete, setPendingDelete] = useState<ApiSale | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<ErrorInfo | null>(null);
+  const [busyTransNo, setBusyTransNo] = useState<string | null>(null); // sale whose delete/restore is running
 
   // Rights, once
   useEffect(() => {
@@ -94,7 +104,7 @@ function SalesPage() {
     const timer = setTimeout(
       () => {
         saleApi
-          .list(isDemo, { search: query, page, pageSize: SALES_PAGE_SIZE })
+          .list(isDemo, { search: query, status: tab, page, pageSize: SALES_PAGE_SIZE })
           .then((res) => {
             if (stale) return;
             setData(res);
@@ -110,9 +120,64 @@ function SalesPage() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [isDemo, query, page, reloadKey]);
+  }, [isDemo, tab, query, page, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  // Users with the Delete right can open the Inactive and All tabs; everyone else sees Active only.
+  const showTabs = canDelete;
+  const counts = data?.counts;
+  const tabs: { id: SaleTab; label: string }[] = [
+    { id: "active", label: "Active" },
+    { id: "inactive", label: "Inactive" },
+    { id: "all", label: "All" },
+  ];
+
+  // ---------- soft delete and restore (S4-DEV-07) ----------
+  // DELETE /api/sales/:transNo and PATCH /api/sales/:transNo/restore (both need SALE_DELETE).
+  // After a row leaves the current tab, step back a page if that was the last row on it.
+  const refreshAfterRowChange = () => {
+    if (data && data.sales.length === 1 && page > 1 && tab !== "all") setPage(page - 1);
+    else reload();
+  };
+
+  const askDelete = (s: ApiSale) => {
+    setDeleteError(null);
+    setActionError(null);
+    setPendingDelete(s);
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete || deleting) return;
+    const s = pendingDelete;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await saleApi.removeSale(isDemo, s.transNo);
+      setPendingDelete(null);
+      refreshAfterRowChange();
+    } catch (err) {
+      setDeleteError(describeError(err));
+      reload(); // someone else may have changed it: show what is really there
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // Restore needs no confirmation: it undoes a delete and nothing is lost
+  const restore = async (s: ApiSale) => {
+    setBusyTransNo(s.transNo);
+    setActionError(null);
+    try {
+      await saleApi.restoreSale(isDemo, s.transNo);
+      refreshAfterRowChange();
+    } catch (err) {
+      setActionError(describeError(err));
+      reload();
+    } finally {
+      setBusyTransNo(null);
+    }
+  };
 
   // ---------- New sale (header only) ----------
   // Opening the form asks for the next number and both drop-downs together.
@@ -166,6 +231,7 @@ function SalesPage() {
       const res = await saleApi.create(isDemo, values);
       setForm(null);
       setActionError(null);
+      setTab("active");
       setQuery("");
       setPage(1); // a sale dated today is first; search its number to find an older one
       reload();
@@ -197,6 +263,12 @@ function SalesPage() {
         <p className="mt-2 text-dark-grey">
           Sale headers and their product lines.
         </p>
+        <Link
+          to="/sales/balances"
+          className="mt-2 inline-block text-sm font-semibold underline underline-offset-2 hover:no-underline"
+        >
+          View balances
+        </Link>
       </header>
 
       {isDemo && (
@@ -223,8 +295,36 @@ function SalesPage() {
         />
       )}
 
-      {/*----------Toolbar: search, new sale----------*/}
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      {/*----------Toolbar: status tabs, search, new sale----------*/}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        {showTabs ? (
+          <div role="tablist" aria-label="Sale status" className="flex gap-2">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  setPage(1);
+                }}
+                className={`rounded-md px-4 py-1.5 text-sm font-semibold ${
+                  tab === t.id
+                    ? "bg-fire text-white shadow-lg"
+                    : "border border-light-grey bg-white transition-colors duration-200 ease-in-out hover:bg-light-grey"
+                }`}
+              >
+                {t.label}
+                {counts ? ` (${counts[t.id]})` : ""}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+
+        <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="relative">
           <i
             className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-dark-grey"
@@ -253,6 +353,7 @@ function SalesPage() {
             New sale
           </button>
         )}
+        </div>
       </div>
 
       <SalesTable
@@ -268,6 +369,10 @@ function SalesPage() {
         canAdd={canAdd}
         onAdd={openAdd}
         canOpen={canOpen}
+        canDelete={canDelete}
+        onDelete={askDelete}
+        onRestore={restore}
+        busyTransNo={busyTransNo}
         seesStamps={seesStamps}
         onOpen={(s: ApiSale) =>
           setDetails({
@@ -318,6 +423,22 @@ function SalesPage() {
             setForm(null);
           }}
         />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title={`Delete sale ${pendingDelete.transNo}?`}
+          confirmLabel="Delete sale"
+          busyLabel="Deleting..."
+          busy={deleting}
+          error={deleteError}
+          onConfirm={confirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        >
+          Sale {pendingDelete.transNo} moves to the Inactive tab. Its lines
+          and payments are kept, but nothing on it can be changed until it is
+          restored. You can restore it later from the Inactive tab.
+        </ConfirmDialog>
       )}
 
       <ToastRegion toasts={toasts} />

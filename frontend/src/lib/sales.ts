@@ -10,6 +10,8 @@ export const SALES_PAGE_SIZE = 20;
 export type ApiSale = {
   transNo: string;
   salesDate: string; // YYYY-MM-DD
+  /** Active, or Inactive when soft-deleted (S4-DEV-07) */
+  status: "Active" | "Inactive";
   customer: { custNo: string; custName: string } | null;
   salesperson: { empNo: string; lastName: string; firstName: string } | null;
   lineCount: number;
@@ -19,15 +21,23 @@ export type ApiSale = {
   stamp?: ApiStamp;
 };
 
+export type SaleTab = "active" | "inactive" | "all";
+
 export type SaleListResponse = {
   ok: true;
   sales: ApiSale[];
   total: number;
+  counts: { active: number; inactive: number; all: number };
   page: number;
   pageSize: number;
 };
 
-export type SaleListParams = { search: string; page: number; pageSize: number };
+export type SaleListParams = {
+  search: string;
+  status: SaleTab;
+  page: number;
+  pageSize: number;
+};
 
 // The header form (step 1 of a new sale)
 export type SaleValues = { salesDate: string; custNo: string; empNo: string };
@@ -99,6 +109,7 @@ export type LineChange = { ok: true; line: SaleLine; sale: ApiSale };
 export const RIGHTS = {
   add: "SALE_ADD",
   edit: "SALE_EDIT", // also what records a payment: there is no separate payment right
+  delete: "SALE_DELETE", // soft delete AND restore (S4-DEV-07)
 
   detailView: "SALE_DETAIL_VIEW",
   detailAdd: "SALE_DETAIL_ADD",

@@ -42,6 +42,10 @@ const salesLink: NavItem = {
   icon: "fa-cart-shopping",
 };
 
+const reportsLink: NavItem = { to: "/reports", label: "Reports", icon: "fa-chart-column" };
+
+const auditLink: NavItem = { to: "/audit-log", label: "Audit Log", icon: "fa-clock-rotate-left" };
+
 const adminLinks: NavItem[] = [
   { to: "/user-management", label: "User Management", icon: "fa-user-shield" },
 ];
@@ -55,16 +59,18 @@ const superadminLinks: NavItem[] = [
  * User: Customers, Products, Sales. Admin: + Human Resources, and the Administration group
  * (User Management). Superadmin: + System Settings in Administration.
  */
-function sectionsFor(role?: Role): NavSection[] {
+function sectionsFor(role?: Role, demo = false): NavSection[] {
   const admin = isAdminOrAbove(role);
   const modules = [
     customersLink,
     productsLink,
     ...(admin ? [hrLink] : []),
     salesLink,
+    reportsLink,
   ];
   const administration = [
     ...(admin ? adminLinks : []),
+    ...(isSuperadmin(role) || demo ? [auditLink] : []),
     ...(isSuperadmin(role) ? superadminLinks : []),
   ];
 
@@ -153,6 +159,7 @@ function Sidebar() {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
   const role = useAuthStore((s) => s.user?.role) as Role | undefined;
+  const demo = useAuthStore((s) => s.user?.id === 0);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [width, setWidth] = useState(readWidth);
   const [dragging, setDragging] = useState(false);
@@ -282,7 +289,7 @@ function Sidebar() {
           onScroll={hideTip}
           className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-4"
         >
-          {sectionsFor(role).map(({ id, label, items }) => (
+          {sectionsFor(role, demo).map(({ id, label, items }) => (
             <div
               key={id}
               // The divider and heading sit above every group except the first

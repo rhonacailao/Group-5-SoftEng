@@ -17,3 +17,12 @@ export async function allEmployees(req, res) {
 export async function employeeJobHistory(req, res) {
   res.json({ ok: true, report: await reportService.employeeJobHistory(req.user, req.query) });
 }
+export async function topCustomers(req, res) {
+  res.json({ ok: true, report: await reportService.topCustomers(req.query) });
+}
+export async function topProducts(req, res) {
+  res.json({ ok: true, report: await reportService.topProducts(req.query) });
+}
+export async function topSales(req, res) {
+  res.json({ ok: true, report: await reportService.topSales(req.query) });
+}

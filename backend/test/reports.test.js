@@ -50,14 +50,14 @@ describe('S4-DEV-04 access', () => {
     assert.deepEqual(wrong, []);
   });
 
-  test('an admin without the right is refused; an admin WITH it is allowed; superadmin opens all four', async () => {
+  test('an admin without the right is refused; an admin WITH it is allowed; superadmin opens all seven (list)', async () => {
     const adminNone = await userWith('adm0@x.co', 'admin');
     assert.equal((await adminNone.get(url('all-employees'))).status, 403);
     const adminWith = await userWith('adm1@x.co', 'admin', 'REPORT_ALL_EMPLOYEES');
     assert.equal((await adminWith.get(url('all-employees'))).status, 200);
     const sup = await userWith('sup@x.co', 'superadmin');
     for (const name of Object.keys(REPORTS)) assert.equal((await sup.get(url(name))).status, 200, name);
-    assert.equal((await sup.get('/api/reports')).body.reports.length, 4);
+    assert.equal((await sup.get('/api/reports')).body.reports.length, 7);
   });
 
   test('the list holds only the reports the person may open', async () => {

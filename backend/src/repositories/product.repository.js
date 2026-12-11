@@ -95,11 +95,12 @@ export async function update(db, prodCode, changes) {
 
 // S2-DEV-06: the records that still point at this product. The design rule (HopeDB_audit.sql,
 // "a parent row cannot be soft-deleted while it still has active children") blocks a delete while
-// the product has sale lines or price history. Neither table has a soft-delete column here yet,
-// so every row counts.
+// the product has sale lines or price history. Since S4-DEV-07 a line on a soft-deleted sale is
+// Inactive too, so only lines of ACTIVE sales count; prices have no soft delete, so all count.
 export async function countChildren(db, prodCode) {
   const { rows } = await db.query(
-    `SELECT (SELECT count(*) FROM salesdetail WHERE prodcode = $1) AS sale_lines,
+    `SELECT (SELECT count(*) FROM salesdetail d JOIN sales s ON s.transno = d.transno
+              WHERE d.prodcode = $1 AND s.deleted_at IS NULL) AS sale_lines,
             (SELECT count(*) FROM pricehist   WHERE prodcode = $1) AS prices`,
     [prodCode],
   );

@@ -82,6 +82,12 @@ export async function record(actor, rawTransNo, body) {
     // One payment at a time per sale, so two cashiers cannot both pay the last balance
     const found = await details.findSale(db, transNo, { lock: true });
     if (!found) throw new HttpError(404, 'Sale not found');
+    // S4-DEV-07: no payments against a deleted sale until it is restored
+    if (found.deleted) {
+      throw new HttpError(409, 'This sale was deleted. Restore it before recording a payment.', {
+        code: 'SALE_INACTIVE',
+      });
+    }
     const { summary, balanceCents } = await summaryOf(db, transNo);
     if (balanceCents <= 0) {
       const message = summary.total === 0
