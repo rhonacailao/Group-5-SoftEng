@@ -37,12 +37,12 @@ function SystemSettingsPage() {
   });
 
   return (
-    <section aria-labelledby="ss-title" className="p-8">
-      <header className="mb-6">
-        <h1 id="ss-title" className="text-3xl font-bold">
+    <section aria-labelledby="ss-title" className="flex flex-col gap-6">
+      <header>
+        <h1 id="ss-title" className="text-5xl font-bold leading-none">
           System Settings
         </h1>
-        <p className="mt-1 text-sm text-dark-grey">
+        <p className="mt-2 text-sm text-dark-grey">
           Superadmin only. These settings affect every account in the system.
         </p>
       </header>
