@@ -57,7 +57,7 @@ function RegisterPage() {
       </figure>
 
       {/*----------Floating sign up box----------*/}
-      <div className="relative w-full max-w-md rounded-lg bg-white p-8 text-dark shadow-lg border border-light-grey">
+      <div className="relative w-full max-w-md rounded-lg bg-cream p-8 text-dark [&_input]:bg-[#e0d3ca] shadow-lg border border-light-grey">
         <header className="mb-6">
           <h1 id="register-heading" className="text-2xl font-bold">
             Create your Hope <span className="text-fire">ERP</span> account

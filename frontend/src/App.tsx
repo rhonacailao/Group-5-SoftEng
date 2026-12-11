@@ -18,6 +18,7 @@ import HumanResourcesPage from "./pages/HumanResourcesPage";
 import UserManagementPage from "./pages/UserManagementPage";
 import SystemSettingsPage from "./pages/SystemSettingsPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import LandingPage from "./pages/LandingPage";
 import RoleRoute from "./components/RoleRoute";
 import { useAuthStore } from "./store/authStore";
 
@@ -71,7 +72,7 @@ function App() {
         </Route>
       </Route>
 
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<LandingPage />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );

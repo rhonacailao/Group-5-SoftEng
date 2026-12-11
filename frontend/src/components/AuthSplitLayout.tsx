@@ -20,7 +20,7 @@ function AuthSplitLayout({
   return (
     <section
       aria-labelledby={headingId}
-      className="grid min-h-[calc(100vh-6rem)] bg-white text-dark lg:grid-cols-2"
+      className="grid min-h-[calc(100vh-6rem)] bg-cream text-dark [&_input]:bg-[#e0d3ca] lg:grid-cols-2"
     >
       <div className="flex items-center justify-center p-10">
         <div className="w-full max-w-md">
