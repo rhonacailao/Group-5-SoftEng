@@ -22,11 +22,11 @@ Before starting, make sure you have:
 3. Open the VS Code terminal.
 4. Log in to Supabase:
 
-   npx.cmd supabase login
+   npm.cmd exec -- supabase login
 
 5. Link the repository to the team's Supabase project:
 
-   npx.cmd supabase link
+   npm.cmd exec -- supabase link
 
 6. Select the correct project and complete authentication.
 
@@ -47,17 +47,17 @@ linked to multiple accounts. Unlinked accounts are allowed.
 
 Create a new migration using:
 
-npx.cmd supabase migration new migration_name
+npm.cmd exec -- supabase migration new migration_name
 
 Before applying migrations, review the SQL files and coordinate with the Scrum Master.
 
 Preview pending migrations using:
 
-npx.cmd supabase db push --linked --dry-run
+npm.cmd exec -- supabase db push --linked --dry-run
 
 After approval, apply migrations using:
 
-npx.cmd supabase db push --linked
+npm.cmd exec -- supabase db push --linked
 
 Do not apply unreviewed migrations to the shared database.
 
@@ -66,11 +66,24 @@ Do not apply unreviewed migrations to the shared database.
 The configured `supabase/seed.sql` adds three demo customers, three products,
 and two effective-date prices per product. It also adds three demo departments,
 three jobs, four employees, and five related job history entries. It runs after
-migrations with `npx.cmd supabase db reset` against the local Supabase database.
+migrations with `npm.cmd exec -- supabase db reset` against the local Supabase database.
 The inserts use `ON CONFLICT DO NOTHING`, so re-running the seed does not
 duplicate records or overwrite existing rows.
 
 The demo product codes are `DM9001` through `DM9003`; their price histories use effective dates `2025-01-01` and `2025-06-01`.
+
+For a clean local rebuild, reset the database from the migration files and seed:
+
+```sh
+npm.cmd exec -- supabase db reset
+```
+
+The reset must complete without migration errors. Confirm the migration history
+with:
+
+```sh
+npm.cmd exec -- supabase migration list
+```
 
 ## 6. Database Verification
 
@@ -91,13 +104,22 @@ SELECT 1 AS connection_test;
 - Enable Row Level Security for application tables.
 - Review database changes before merging Pull Requests.
 
-## 8. Known Setup Issue
+## 8. Local CLI Verification
 
-The Supabase CLI has encountered a database connection timeout during migration checks.
+Docker Desktop must be running before using the local Supabase stack. The local
+database is available at `127.0.0.1:54322`, and the Studio UI is normally
+available at `http://127.0.0.1:54323`.
 
-The SQL Editor works, but CLI migration connectivity still requires verification.
+After starting the stack, verify it with:
 
-Database migrations must not be applied until the connection issue is resolved.
+```sh
+npm.cmd exec -- supabase status
+npm.cmd exec -- supabase migration list
+```
+
+The migration list should include every timestamped migration in
+`supabase/migrations/`. If the local database is unavailable, start Docker
+Desktop and run `npm.cmd exec -- supabase start` before retrying.
 
 ## 9. HR Delete Validation
 
@@ -136,7 +158,33 @@ ORDER BY indexname;
 
 The query should return eight rows.
 
-## 11. Database Backup and Restore
+## 11. Final Sprint 4 Database Surface
+
+The final Sprint 4 migration set includes the following database views and
+functions:
+
+- Sales totals: `sales_line_amounts`, `sales_totals`, and
+  `overall_sales_total`.
+- Payment balances: `sales_payment_balances` and
+  `customer_payment_balances`.
+- Reports: `report_product_master_list`, `report_active_employees`,
+  `report_all_employees`, `report_employee_job_history`,
+  `report_top_customers`, `report_top_products`, and `report_top_sales`.
+- Audit inspection: `report_audit_log`.
+
+The `20261211103500_sales_delete_rules.sql` migration adds the sales soft-delete
+column, the historical-child delete guard, and the active-sales date index.
+
+A clean rebuild should apply every migration in timestamp order and seed the
+demo data. After a rebuild, verify the Sprint 4 surfaces with:
+
+```sql
+SELECT * FROM public.overall_sales_total;
+SELECT * FROM public.customer_payment_balances LIMIT 10;
+SELECT * FROM public.report_audit_log(NULL, NULL, NULL, NULL, NULL, NULL, 10);
+```
+
+## 12. Database Backup and Restore
 
 The backup utility requires Node.js and the PostgreSQL client tools (`pg_dump`
 and `pg_restore`) on `PATH`. Set `DATABASE_URL` in the current terminal session
@@ -162,6 +210,14 @@ node scripts/database-backup.mjs restore backups/hope-public-<timestamp>.dump
 Restore replaces objects in the target database's `public` schema and requires
 typing the exact target host, port, and database name to confirm. It is
 transactional, stops on the first error, and does not drop the `public` schema
-itself or restore Supabase Auth, Storage, or other schemas. Use only a trusted
-archive and verify the target before confirming. Test restoration against a
-disposable development database before relying on it for recovery.
+itself or restore Supabase Auth, Storage, or other schemas. ACL and default
+privilege entries are intentionally skipped; review grants separately after
+restoring. Use only a trusted archive and verify the target before confirming.
+Test restoration against a disposable development database before relying on it
+for recovery.
+
+The backup and restore procedure was verified against the local Supabase
+database on a clean migration rebuild. The custom-format archive was created,
+validated with `pg_restore --list`, restored into a disposable database, and
+checked for the expected customers, sales, audit rows, payment balances, and
+audit-query results.
