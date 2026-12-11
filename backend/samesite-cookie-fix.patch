@@ -1,0 +1,13 @@
+--- a/src/controllers/auth.controller.js	2026-12-11 14:49:16.650823335 +0800
++++ b/src/controllers/auth.controller.js	2026-12-11 14:49:16.700792606 +0800
+@@ -7,7 +7,9 @@
+ function cookieOptions() {
+   return {
+     httpOnly: true,                                  // JavaScript in the page cannot read it
+-    sameSite: 'lax',                                 // not sent along with requests from other sites
++    // The frontend and the API are on different sites when deployed, so the cookie must be allowed
++    // to travel between them ('none' needs secure, set below). Locally both are on localhost: 'lax'.
++    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+     secure: process.env.NODE_ENV === 'production',   // https only when deployed
+     maxAge: authService.sessionHours() * 60 * 60 * 1000,
+     path: '/',
