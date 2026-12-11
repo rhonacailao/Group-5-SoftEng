@@ -2,6 +2,9 @@
 
 **Group 5 – Software Engineering**
 
+![Node](https://img.shields.io/badge/Node-%E2%89%A520-339933?logo=nodedotjs&logoColor=white) ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white)
+
+
 A database-driven Enterprise Resource Planning (ERP) system for Hope, Inc. It replaces separate departmental spreadsheets with one shared database covering customers, products, employees and sales, protected by role-based access control and a full audit trail.
 
 ---
