@@ -7,12 +7,13 @@ import { HttpError } from '../utils/httpError.js';
 
 const MAX_CODES = 200; // far more than the 38 that exist; just stops silly requests
 
-// Customer and Product are read-only for a plain "user" account: the only right they can hold in those
-// two modules is View. Add / Edit / Delete (and the price rights) are for Admins. The dialog does not
-// offer these to a user, and a save that contains one is refused.
+// The Customer and Product tabs are for Admins only. A plain "user" account cannot be given any right in
+// those two modules, not even View. The dialog does not offer these to a user (so the Customer and
+// Product boxes do not appear at all), and a save that contains one is refused. For an Admin the
+// boxes are there, and ticking View is what lets them open the tab.
 export const USER_BLOCKED_RIGHTS = new Set([
-  'CUSTOMER_ADD', 'CUSTOMER_EDIT', 'CUSTOMER_DELETE',
-  'PRODUCT_ADD', 'PRODUCT_EDIT', 'PRODUCT_DELETE',
+  'CUSTOMER_VIEW', 'CUSTOMER_ADD', 'CUSTOMER_EDIT', 'CUSTOMER_DELETE',
+  'PRODUCT_VIEW', 'PRODUCT_ADD', 'PRODUCT_EDIT', 'PRODUCT_DELETE',
   'PRICE_ADD', 'PRICE_EDIT', 'PRICE_DELETE',
 ]);
 const offeredTo = (target, catalogue) =>
@@ -86,7 +87,7 @@ export async function setUserRights(actor, id, codes) {
 
     const notAllowed = target.role === 'user' ? [...wanted].filter((code) => USER_BLOCKED_RIGHTS.has(code)) : [];
     if (notAllowed.length > 0) {
-      const message = 'A user can only have View on Customer and Product. Add, Edit and Delete are for Admins.';
+      const message = 'A user cannot have Customer or Product rights. Those are for Admins.';
       throw new HttpError(400, message, { errors: { rights: message } });
     }
 
