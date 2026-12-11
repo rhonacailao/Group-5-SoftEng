@@ -80,9 +80,13 @@ export async function update(db, custNo, changes) {
 }
 
 // S2-DEV-03: how many sales still point at this customer. These are the "active children" that
-// block a delete (the sales table has no soft-delete column yet, so every sale counts).
+// block a delete. Since S4-DEV-07 a soft-deleted sale is Inactive, so it no longer blocks:
+// the customer can be deleted once every sale of theirs is deleted (or gone).
 export async function countSales(db, custNo) {
-  const { rows } = await db.query(`SELECT count(*) AS n FROM sales WHERE custno = $1`, [custNo]);
+  const { rows } = await db.query(
+    `SELECT count(*) AS n FROM sales WHERE custno = $1 AND deleted_at IS NULL`,
+    [custNo],
+  );
   return Number(rows[0].n);
 }
 

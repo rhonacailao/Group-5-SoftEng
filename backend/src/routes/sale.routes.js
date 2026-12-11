@@ -27,6 +27,12 @@ router.get('/customers', requirePermission('SALE_ADD'), sales.customers);
 router.get('/salespeople', requirePermission('SALE_ADD'), sales.salespeople);
 router.post('/', requirePermission('SALE_ADD'), sales.create);
 
+// S4-DEV-07: soft delete and restore both need the Sale Delete right (the Rights dialog has no
+// separate Restore right, and no Sale Detail right counts here). These stay BELOW the fixed
+// paths above and ABOVE nothing else: /:transNo is only read by the detail routes under it.
+router.delete('/:transNo', requirePermission('SALE_DELETE'), sales.remove);
+router.patch('/:transNo/restore', requirePermission('SALE_DELETE'), sales.restore);
+
 // S4-DEV-02: the lines of one sale. These come AFTER the fixed paths above, so "next-number" and
 // the two drop-downs are never read as a sale number.
 // Opening a sale's lines needs at least ONE of the 4 Sale Detail rights; each change needs its own.

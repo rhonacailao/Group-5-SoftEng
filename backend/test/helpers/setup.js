@@ -62,9 +62,14 @@ export async function resetDb() {
 
 // Karla's base migration: the Hope Inc. business tables (customer, product, employee, sales ...)
 // with the sample rows. Call it after resetDb() in tests that read or write those tables.
-// Then Karla's soft-delete column and active views for customer and product.
+// Then Karla's soft-delete column and active views for customer and product, and the sales
+// soft-delete column (S4-DEV-07).
 export async function loadBusinessTables() {
-  for (const file of ['20261028034011_hopeDB_audit.sql', '20261115131700_customer_product_active_views.sql']) {
+  for (const file of [
+    '20261028034011_hopeDB_audit.sql',
+    '20261115131700_customer_product_active_views.sql',
+    '20261211090000_sales_soft_delete.sql',
+  ]) {
     await db.exec(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
   }
 }

@@ -19,11 +19,13 @@ import type {
 // Both answer with a promise and throw the same ApiError, so the screens do not care which one runs.
 //
 // Routes used (backend/src/routes/sale.routes.js):
-//   GET    /api/sales?search=&page=&pageSize=        needs any Sales right
+//   GET    /api/sales?search=&status=&page=&pageSize= needs any Sales right
 //   GET    /api/sales/next-number                    needs SALE_ADD
 //   GET    /api/sales/customers                      needs SALE_ADD
 //   GET    /api/sales/salespeople?date=YYYY-MM-DD    needs SALE_ADD
 //   POST   /api/sales                                needs SALE_ADD (header only: the lines come next)
+//   DELETE /api/sales/:transNo                       needs SALE_DELETE (soft delete)
+//   PATCH  /api/sales/:transNo/restore               needs SALE_DELETE
 //   GET    /api/sales/:transNo                       needs any Sale Detail right
 //   GET    /api/sales/:transNo/products              needs SALE_DETAIL_ADD
 //   POST   /api/sales/:transNo/lines                 needs SALE_DETAIL_ADD
@@ -32,8 +34,8 @@ import type {
 //   GET    /api/sales/:transNo/payments              needs any Sale Detail right
 //   POST   /api/sales/:transNo/payments              needs SALE_EDIT   { payDate, amount }
 //
-// There is no route yet to edit a header, delete or restore a sale, or filter the list by date,
-// customer or salesperson: the sales tables have no status column (see supabase/migrations).
+// There is no route yet to edit a header or to filter the list by date, customer or
+// salesperson: the sales tables have no status column of their own besides deleted_at (S4-DEV-07).
 // ===========================================================================
 
 // Runs the demo function later, so a throw becomes a rejected promise like a failed request
@@ -43,10 +45,11 @@ export const saleApi = {
   list: (demo: boolean, p: SaleListParams) => {
     if (demo) {
       return later<SaleListResponse>(() =>
-        demoStore.demoList({ query: p.search, page: p.page, pageSize: p.pageSize }),
+        demoStore.demoList({ query: p.search, status: p.status, page: p.page, pageSize: p.pageSize }),
       );
     }
     const params = new URLSearchParams({
+      status: p.status,
       page: String(p.page),
       pageSize: String(p.pageSize),
     });
@@ -77,6 +80,18 @@ export const saleApi = {
     demo
       ? later<{ ok: true; sale: ApiSale }>(() => demoStore.demoCreate(body))
       : api<{ ok: true; sale: ApiSale }>("/api/sales", { body }),
+
+  removeSale: (demo: boolean, transNo: string) =>
+    demo
+      ? later<{ ok: true; sale: ApiSale }>(() => demoStore.demoRemoveSale(transNo))
+      : api<{ ok: true; sale: ApiSale }>(`/api/sales/${transNo}`, { method: "DELETE" }),
+
+  restoreSale: (demo: boolean, transNo: string) =>
+    demo
+      ? later<{ ok: true; sale: ApiSale }>(() => demoStore.demoRestoreSale(transNo))
+      : api<{ ok: true; sale: ApiSale }>(`/api/sales/${transNo}/restore`, {
+          method: "PATCH",
+        }),
 
   get: (demo: boolean, transNo: string) =>
     demo

@@ -3,7 +3,15 @@ import { businessTimeZone, todaySql } from '../config/business.js';
 
 // S4-DEV-01: reads Karla's sales table (transno, salesdate, custno, empno) for the sales list,
 // gives out the next transaction number, and saves a new sale HEADER (no lines yet).
+// S4-DEV-07: "Active" or "Inactive" comes from her soft-delete column deleted_at
+// (20261211090000_sales_soft_delete.sql): empty = active, a date = deleted.
 // Every value goes in through a $1, $2 ... placeholder, never glued into the SQL text.
+
+const STATUS_SQL = {
+  active: 's.deleted_at IS NULL',
+  inactive: 's.deleted_at IS NOT NULL',
+  all: 'TRUE',
+};
 
 const day = (value) => {
   if (!value) return null;
@@ -22,6 +30,7 @@ function toSale(row) {
       ? { empNo: row.empno, lastName: (row.lastname ?? '').trim(), firstName: (row.firstname ?? '').trim() }
       : null,
     lineCount: Number(row.line_count ?? 0),
+    status: row.deleted_at ? 'Inactive' : 'Active',
     // quantity x the unit price in force ON THE SALES DATE (the newest price whose effective date is
     // on or before it), added up over the lines. A line with no price on that date adds nothing and is
     // counted in unpricedLines, so a total that looks too small can be explained.
@@ -33,7 +42,7 @@ function toSale(row) {
 // One sale with its customer, salesperson and totals. The totals are worked out only for the sales
 // the query is about to return (a page of 20, or the one that was just saved), never for the whole table.
 const WITH_TOTALS = `
-  SELECT s.transno, s.salesdate, s.custno, c.custname, s.empno, e.lastname, e.firstname,
+  SELECT s.transno, s.salesdate, s.custno, c.custname, s.empno, e.lastname, e.firstname, s.deleted_at,
          t.line_count, t.total, t.unpriced_lines
     FROM picked s
     LEFT JOIN customer c ON c.custno = s.custno
@@ -51,10 +60,13 @@ const WITH_TOTALS = `
        WHERE d.transno = s.transno
     ) t ON TRUE`;
 
-// Search + paging for the sales list, newest first.
+// Search + filter + paging for the sales list, newest first.
 //   search  text in the transaction number, the date (YYYY-MM-DD), the customer number or name,
 //           or the salesperson number or name ("first last", "last first" and "last, first" all work)
-export async function list({ search, limit, offset }, db = pool) {
+//   status  'active' (default), 'inactive' or 'all' — deleted sales stay out unless asked for
+// Also returns counts = how many sales are active / inactive / in total for the SAME search,
+// so the screen can show "Active (124)  Inactive (1)  All (125)".
+export async function list({ search, status = 'active', limit, offset }, db = pool) {
   const params = [];
   const add = (value) => {
     params.push(value);
@@ -72,20 +84,36 @@ export async function list({ search, limit, offset }, db = pool) {
         OR (e.lastname || ' ' || e.firstname) ILIKE ${like}
         OR (e.lastname || ', ' || e.firstname) ILIKE ${like})`;
   }
-  const from = `FROM sales s
+  const fromSearch = `FROM sales s
       LEFT JOIN customer c ON c.custno = s.custno
       LEFT JOIN employee e ON e.empno = s.empno
       ${whereSql}`;
 
-  const { rows: counted } = await db.query(`SELECT count(*) AS n ${from}`, params);
-  const total = Number(counted[0].n);
-  if (total === 0 || offset >= total) return { sales: [], total };
+  // One query for the three tab numbers (before the status filter is applied)
+  const { rows: counted } = await db.query(
+    `SELECT count(*) FILTER (WHERE s.deleted_at IS NULL)     AS active,
+            count(*) FILTER (WHERE s.deleted_at IS NOT NULL) AS inactive,
+            count(*)                                       AS everyone
+       ${fromSearch}`,
+    params,
+  );
+  const counts = {
+    active: Number(counted[0].active),
+    inactive: Number(counted[0].inactive),
+    all: Number(counted[0].everyone),
+  };
+  const total = counts[status];
+  if (total === 0 || offset >= total) return { sales: [], total, counts };
+
+  const statusSql = STATUS_SQL[status];
+  const connector = whereSql ? 'AND' : 'WHERE';
+  const from = `${fromSearch} ${connector} ${statusSql}`;
 
   const limitSql = add(limit);
   const offsetSql = add(offset);
   const { rows } = await db.query(
     `WITH picked AS (
-        SELECT s.transno, s.salesdate, s.custno, s.empno
+        SELECT s.transno, s.salesdate, s.custno, s.empno, s.deleted_at
           ${from}
          ORDER BY s.salesdate DESC, s.transno DESC
          LIMIT ${limitSql} OFFSET ${offsetSql}
@@ -94,17 +122,38 @@ export async function list({ search, limit, offset }, db = pool) {
       ORDER BY s.salesdate DESC, s.transno DESC`,
     params,
   );
-  return { sales: rows.map(toSale), total };
+  return { sales: rows.map(toSale), total, counts };
 }
 
-// One sale by number (null when there is none), same shape as a list row.
+// One sale by number (null when there is none), same shape as a list row. Deleted sales included.
 export async function findByTransNo(transNo, db = pool) {
   const { rows } = await db.query(
-    `WITH picked AS (SELECT transno, salesdate, custno, empno FROM sales WHERE transno = $1)
+    `WITH picked AS (SELECT transno, salesdate, custno, empno, deleted_at FROM sales WHERE transno = $1)
       ${WITH_TOTALS}`,
     [transNo],
   );
   return rows[0] ? toSale(rows[0]) : null;
+}
+
+// S4-DEV-07: the sale's number and status, locking its row until the transaction ends, so two
+// people deleting (or restoring) the same sale at once take turns instead of both succeeding.
+// Call it inside a transaction. Returns { transNo, status } or null.
+export async function findStatus(transNo, db) {
+  const { rows } = await db.query(
+    `SELECT transno, deleted_at FROM sales WHERE transno = $1 FOR UPDATE`,
+    [transNo],
+  );
+  return rows[0] ? { transNo: rows[0].transno, status: rows[0].deleted_at ? 'Inactive' : 'Active' } : null;
+}
+
+// S4-DEV-07: soft delete = put a date in deleted_at; restore = empty it again. The row is never
+// removed, so the sale number, its lines and its payments stay linked and valid.
+export async function setDeleted(db, transNo, deleted) {
+  await db.query(
+    `UPDATE sales SET deleted_at = ${deleted ? 'now()' : 'NULL'} WHERE transno = $1`,
+    [transNo],
+  );
+  return findByTransNo(transNo, db);
 }
 
 // Transaction numbers are TR plus six digits (TR000001 ...). The next one is the highest plus 1.

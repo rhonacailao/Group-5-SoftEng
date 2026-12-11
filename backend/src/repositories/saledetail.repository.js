@@ -61,14 +61,17 @@ export async function findLine(db, transNo, prodCode) {
   return rows[0] ? toLine(rows[0]) : null;
 }
 
-// The sale a line belongs to: its number and date, or null. lock = true keeps other writers waiting
-// until this transaction ends, so two people changing the lines of one sale take turns.
+// The sale a line belongs to: its number, date and whether it is soft-deleted (S4-DEV-07), or
+// null. lock = true keeps other writers waiting until this transaction ends, so two people
+// changing the lines of one sale take turns.
 export async function findSale(db, transNo, { lock = false } = {}) {
   const { rows } = await db.query(
-    `SELECT transno, to_char(salesdate, 'YYYY-MM-DD') AS salesdate FROM sales WHERE transno = $1 ${lock ? 'FOR UPDATE' : ''}`,
+    `SELECT transno, to_char(salesdate, 'YYYY-MM-DD') AS salesdate, deleted_at FROM sales WHERE transno = $1 ${lock ? 'FOR UPDATE' : ''}`,
     [transNo],
   );
-  return rows[0] ? { transNo: rows[0].transno, salesDate: rows[0].salesdate } : null;
+  return rows[0]
+    ? { transNo: rows[0].transno, salesDate: rows[0].salesdate, deleted: rows[0].deleted_at !== null }
+    : null;
 }
 
 // One product that may be put on a sale: it must exist and not be deleted.

@@ -45,6 +45,16 @@ async function loadSale(db, transNo, options) {
   return sale;
 }
 
+// S4-DEV-07: a soft-deleted sale keeps its lines for history and restore, but they cannot be
+// changed until the sale is restored (same rule as editing a deleted customer or product).
+function assertSaleActive(sale) {
+  if (sale.deleted) {
+    throw new HttpError(409, 'This sale was deleted. Restore it before changing its lines.', {
+      code: 'SALE_INACTIVE',
+    });
+  }
+}
+
 // The header row with its fresh totals, as the list shows it. Sent back after every change so the
 // screen can update the total without asking again.
 const header = (db, transNo) => sales.findByTransNo(transNo, db);
@@ -81,6 +91,7 @@ export async function addLine(actor, rawTransNo, body) {
 
   return withTransaction(actor.email, async (db) => {
     const sale = await loadSale(db, transNo, { lock: true }); // one change at a time per sale
+    assertSaleActive(sale);
     const product = await details.findProduct(db, prodText);
     if (!product) throw fieldError('prodCode', 'That product does not exist.');
     if (product.deleted) {
@@ -114,7 +125,7 @@ export async function updateLine(actor, rawTransNo, rawProdCode, body) {
   if (quantity.error) throw fieldError('quantity', quantity.error);
 
   return withTransaction(actor.email, async (db) => {
-    await loadSale(db, transNo, { lock: true });
+    assertSaleActive(await loadSale(db, transNo, { lock: true }));
     const current = await details.findLine(db, transNo, prodCode);
     if (!current) throw new HttpError(404, 'Line not found');
     // Same quantity: nothing to write, so the audit log stays clean
@@ -130,7 +141,7 @@ export async function removeLine(actor, rawTransNo, rawProdCode) {
   const transNo = parseTransNo(rawTransNo);
   const prodCode = parseProdCode(rawProdCode);
   return withTransaction(actor.email, async (db) => {
-    await loadSale(db, transNo, { lock: true });
+    assertSaleActive(await loadSale(db, transNo, { lock: true }));
     if (!(await details.findLine(db, transNo, prodCode))) throw new HttpError(404, 'Line not found');
     await details.deleteLine(db, transNo, prodCode);
     return { sale: await header(db, transNo) };
