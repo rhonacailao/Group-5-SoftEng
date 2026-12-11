@@ -11,12 +11,12 @@ function DashboardLayout() {
   const showTopbar = !hideTopbarOn.includes(pathname);
 
   return (
-    <div className="flex min-h-screen bg-cream">
+    <div className="flex min-h-screen bg-cream print:block print:min-h-0 print:bg-transparent">
       <Sidebar />
-      <main className="min-w-0 flex-1 p-10">
+      <main className="min-w-0 flex-1 p-10 print:p-0">
         <div className="relative mx-auto max-w-7xl">
           {showTopbar && (
-            <div className="absolute right-0 top-0 z-20">
+            <div className="absolute right-0 top-0 z-20 print:hidden">
               <TopbarActions />
             </div>
           )}

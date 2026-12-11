@@ -67,7 +67,7 @@ export default function ReportsPage() {
       )}
 
       {selected && allowed && (
-        <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[16rem_1fr] print:block">
           <nav aria-label="Reports" className="flex flex-col gap-4 print:hidden">
             {groups.map((group) => (
               <div key={group} className="flex flex-col gap-1">
@@ -95,7 +95,7 @@ export default function ReportsPage() {
             ))}
           </nav>
 
-          <Card className="print-area flex min-w-0 flex-col gap-4 p-6">
+          <Card className="flex min-w-0 flex-col gap-4 p-6 print:bg-transparent print:p-0 print:shadow-none">
             <div className="flex flex-wrap items-end gap-3 print:hidden">
               <ReportFilters kind={REPORTS[selected].filters} value={filters} onChange={setFilters} />
               <button

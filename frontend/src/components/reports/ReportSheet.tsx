@@ -24,7 +24,7 @@ export default function ReportSheet({ report }: { report: Report }) {
 
   return (
     <>
-      <header className="border-b-2 border-fire pb-3">
+      <header className="border-b-2 border-fire pb-3 print:text-center">
         <h2 className="text-2xl font-bold">{report.title}</h2>
         {used.length > 0 && <p className="text-sm font-semibold">{used.join(", ")}</p>}
         <p className="text-sm text-dark-grey">
@@ -42,7 +42,7 @@ export default function ReportSheet({ report }: { report: Report }) {
             <thead>
               <tr>
                 {report.columns.map((c) => (
-                  <th key={c.key} scope="col" className={`border-b border-light-grey px-2 py-2 ${isNumeric(c) ? "text-right" : ""}`}>
+                  <th key={c.key} scope="col" className={`border-b border-light-grey px-2 py-2 print:text-center ${isNumeric(c) ? "text-right" : ""}`}>
                     {c.label}
                   </th>
                 ))}
@@ -52,7 +52,7 @@ export default function ReportSheet({ report }: { report: Report }) {
               {report.rows.map((row, i) => (
                 <tr key={i} className="break-inside-avoid border-b border-light-grey/60">
                   {report.columns.map((c) => (
-                    <td key={c.key} className={`px-2 py-1 ${isNumeric(c) ? "text-right tabular-nums" : ""}`}>
+                    <td key={c.key} className={`px-2 py-1 print:text-center ${isNumeric(c) ? "text-right tabular-nums" : ""}`}>
                       {cell(row[c.key], c.type)}
                     </td>
                   ))}
