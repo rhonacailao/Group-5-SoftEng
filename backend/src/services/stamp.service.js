@@ -1,8 +1,8 @@
 import * as stamps from '../repositories/stamp.repository.js';
 
-// Only an Admin or Superadmin sees stamps (Student Guide 3.4). The check lives here on the
-// server, so a normal user cannot get them by calling the API directly.
-const canSeeStamps = (viewer) => viewer?.role === 'admin' || viewer?.role === 'superadmin';
+// ONLY a Superadmin sees stamps. An Admin does not, and neither does a normal user. The check lives here
+// on the server, so nobody else can get them by calling the API directly.
+const canSeeStamps = (viewer) => viewer?.role === 'superadmin';
 
 // A row that was loaded as sample data has no log line. We still show who it belongs to
 // ("system") but never invent a date.

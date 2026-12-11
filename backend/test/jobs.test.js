@@ -352,7 +352,7 @@ describe('S3-DEV-02 audit log and stamp', () => {
     assert.equal((await trail('VP')).length, 0);
   });
 
-  test('only admin and superadmin see the stamp', async () => {
+  test('only the superadmin sees the stamp (a normal user and an admin do not)', async () => {
     const hr = await full();
     await hr.post('/api/jobs', { jobCode: 'STP', jobDesc: 'Stamped' });
     const { c: plain } = await userWith('p@x.co', 'JOB_EDIT');
@@ -361,12 +361,17 @@ describe('S3-DEV-02 audit log and stamp', () => {
     const adminId = await seedUser({ email: 'adm@x.co', role: 'admin', first: 'Ada', last: 'Min' });
     await give(adminId, 'JOB_EDIT'); // an admin still needs a module right to open the screen
     const admin = await as('adm@x.co');
-    const one = (await admin.get('/api/jobs/STP')).body.job;
+    assert.equal('stamp' in (await admin.get('/api/jobs/STP')).body.job, false); // an admin does not
+    assert.equal('stamp' in (await admin.get('/api/jobs?search=STP')).body.jobs[0], false);
+
+    await seedUser({ email: 'sa@x.co', role: 'superadmin', first: 'Sue', last: 'Boss' });
+    const sup = await as('sa@x.co');
+    const one = (await sup.get('/api/jobs/STP')).body.job;
     assert.equal(one.stamp.action, 'CREATED');
-    const list = (await admin.get('/api/jobs?search=STP')).body.jobs[0];
+    const list = (await sup.get('/api/jobs?search=STP')).body.jobs[0];
     assert.equal(list.stamp.action, 'CREATED');
     await hr.patch('/api/jobs/STP', { jobDesc: 'Stamped 2' });
-    assert.equal((await admin.get('/api/jobs/STP')).body.job.stamp.action, 'EDITED');
+    assert.equal((await sup.get('/api/jobs/STP')).body.job.stamp.action, 'EDITED');
   });
 
   test('admin with no module right is refused; superadmin is allowed', async () => {

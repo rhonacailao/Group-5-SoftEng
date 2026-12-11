@@ -456,22 +456,27 @@ describe('S3-DEV-06 audit log and stamp', () => {
     assert.equal(await num(`SELECT count(*) n FROM audit_log WHERE table_name='jobhistory'`), 0);
   });
 
-  test('only admin and superadmin see the stamp', async () => {
+  test('only the superadmin sees the stamp (a normal user and an admin do not)', async () => {
     const c = await full();
     assert.equal('stamp' in (await c.get(url('00001'))).body.items[0], false);
 
     const adminId = await seedUser({ email: 'adm@x.co', role: 'admin', first: 'Ada', last: 'Min' });
     await give(adminId, 'JOB_HISTORY_VIEW');
     const admin = await as('adm@x.co');
-    const before = (await admin.get(url('00001'))).body.items[0];
+    assert.equal('stamp' in (await admin.get(url('00001'))).body.items[0], false); // an admin does not
+    assert.equal('stamp' in (await admin.get(url('00001', 'PR2_2010-12-01'))).body.record, false);
+
+    await seedUser({ email: 'sa@x.co', role: 'superadmin', first: 'Sue', last: 'Boss' });
+    const sup = await as('sa@x.co');
+    const before = (await sup.get(url('00001'))).body.items[0];
     assert.equal(before.stamp.action, 'CREATED'); // sample data
     await c.patch(url('00001', 'PR2_2010-12-01'), { salary: 51000 });
-    const after = (await admin.get(url('00001', 'PR2_2010-12-01'))).body.record;
+    const after = (await sup.get(url('00001', 'PR2_2010-12-01'))).body.record;
     assert.equal(after.stamp.action, 'EDITED');
     assert.equal(after.stamp.user, 'Test User');
     // a moved record keeps its stamp
     await c.patch(url('00001', 'PR2_2010-12-01'), { effDate: '2011-02-02' });
-    assert.equal((await admin.get(url('00001', 'PR2_2011-02-02'))).body.record.stamp.action, 'EDITED');
+    assert.equal((await sup.get(url('00001', 'PR2_2011-02-02'))).body.record.stamp.action, 'EDITED');
   });
 });
 
